@@ -1,6 +1,6 @@
-"""The ATIF trajectory models, from :mod:`introspection_atif`."""
+"""The ATIF trajectory models, from :mod:`introspection_transform`."""
 
-from introspection_atif.trajectory import (
+from introspection_transform.trajectory import (
     ATIF_SCHEMA_VERSION,
     AtifAgent,
     AtifFinalMetrics,

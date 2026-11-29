@@ -32,8 +32,8 @@ from pydantic import (
     model_serializer,
 )
 
-from introspection_atif.annotations import AnnotationState
-from introspection_atif.genai import (
+from introspection_transform.annotations import AnnotationState
+from introspection_transform.genai import (
     InputMessage,
     OutputMessage,
     SystemInstruction,

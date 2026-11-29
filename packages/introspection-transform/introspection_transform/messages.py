@@ -70,7 +70,7 @@ def atif_to_messages(
     """The run ``messages`` that load ``trajectory`` and then run ``prompt``.
 
     ``trajectory`` is an ATIF trajectory: the parsed ``trajectory.json``, an
-    :class:`~introspection_atif.trajectory.AtifTrajectory`, or Harbor's own
+    :class:`~introspection_transform.trajectory.AtifTrajectory`, or Harbor's own
     ``Trajectory`` model. Only its own ``steps`` are read, never a subagent's
     trajectory.
 

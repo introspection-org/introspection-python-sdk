@@ -35,7 +35,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from introspection_atif.genai import (
+from introspection_transform.genai import (
     CompactionPart,
     InputMessage,
     OutputMessage,
@@ -44,7 +44,7 @@ from introspection_atif.genai import (
     ToolCallRequestPart,
     ToolCallResponsePart,
 )
-from introspection_atif.genai_span import GenAiSpan
+from introspection_transform.genai_span import GenAiSpan
 
 __all__ = [
     "TRAINING_FORMAT",

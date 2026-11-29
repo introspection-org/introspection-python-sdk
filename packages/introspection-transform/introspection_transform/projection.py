@@ -39,7 +39,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from introspection_atif.genai import (
+from introspection_transform.genai import (
     CompactionPart,
     InputMessage,
     TextPart,
@@ -47,8 +47,8 @@ from introspection_atif.genai import (
     ToolCallRequestPart,
     ToolCallResponsePart,
 )
-from introspection_atif.genai_span import GenAiSpan
-from introspection_atif.trajectory import (
+from introspection_transform.genai_span import GenAiSpan
+from introspection_transform.trajectory import (
     AtifAgent,
     AtifFinalMetrics,
     AtifMetrics,

@@ -1,6 +1,6 @@
-"""The GenAI span conversation reads return, from :mod:`introspection_atif`."""
+"""The GenAI span conversation reads return, from :mod:`introspection_transform`."""
 
-from introspection_atif.genai_span import (
+from introspection_transform.genai_span import (
     ConversationCompaction,
     GenAiAgent,
     GenAiAttributes,

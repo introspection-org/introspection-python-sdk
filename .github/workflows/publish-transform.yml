@@ -1,23 +1,23 @@
-name: Publish introspection-atif to PyPI
+name: Publish introspection-transform to PyPI
 
 run-name: "Publish ${{ inputs.tag || github.ref_name }}"
 
-# packages/introspection-atif is its own distribution, released by
-# release-please as `introspection-atif-v*` tags. PyPI trusts this workflow
-# file and the `publish` environment for the `introspection-atif` project.
+# packages/introspection-transform is its own distribution, released by
+# release-please as `introspection-transform-v*` tags. PyPI trusts this workflow
+# file and the `publish` environment for the `introspection-transform` project.
 on:
   push:
     tags:
-      - "introspection-atif-v*"
+      - "introspection-transform-v*"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish, e.g. introspection-atif-v1.0.0"
+        description: "Release tag to publish, e.g. introspection-transform-v1.0.0"
         required: true
         type: string
 
 concurrency:
-  group: release-publish-atif
+  group: release-publish-transform
   cancel-in-progress: false
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
       id-token: write
     defaults:
       run:
-        working-directory: packages/introspection-atif
+        working-directory: packages/introspection-transform
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,7 +51,7 @@ jobs:
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           VERSION=$(uv version --short)
-          if [ "${TAG}" != "introspection-atif-v${VERSION}" ]; then
+          if [ "${TAG}" != "introspection-transform-v${VERSION}" ]; then
             echo "::error::${TAG} does not name pyproject.toml's version ${VERSION}"
             exit 1
           fi
@@ -67,4 +67,4 @@ jobs:
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: packages/introspection-atif/dist
+          packages-dir: packages/introspection-transform/dist

@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from introspection_atif.annotations import (
+from introspection_transform.annotations import (
     AnnotationComment,
     AnnotationState,
     AnnotationTarget,

@@ -1,6 +1,6 @@
-"""An ATIF trajectory → run messages, from :mod:`introspection_atif`."""
+"""An ATIF trajectory → run messages, from :mod:`introspection_transform`."""
 
-from introspection_atif.messages import (
+from introspection_transform.messages import (
     AtifConversionError,
     atif_to_messages,
 )

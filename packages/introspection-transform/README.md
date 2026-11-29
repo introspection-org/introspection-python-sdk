@@ -1,4 +1,4 @@
-# introspection-atif
+# introspection-transform
 
 GenAI spans to a [Harbor](https://github.com/laude-institute/harbor) ATIF
 trajectory, and an ATIF trajectory back to the AG-UI messages that open a
@@ -6,11 +6,11 @@ run. It is the projection `introspection-sdk` uses, published on its own so
 an eval adapter can read a conversation's spans without installing the SDK.
 
 ```bash
-pip install introspection-atif
+pip install introspection-transform
 ```
 
 ```python
-from introspection_atif import (
+from introspection_transform import (
     GenAiSpanList,
     atif_to_messages,
     sft_row,
@@ -31,13 +31,13 @@ row = sft_row(example)  # {"messages": [...]} for Fireworks or Tinker SFT
 
 | Module | Holds |
 | --- | --- |
-| `introspection_atif.projection` | `spans_to_atif` and `AtifProjection`: a conversation's GenAI spans as one ATIF trajectory. |
-| `introspection_atif.messages` | `atif_to_messages` and `AtifConversionError`: a trajectory as the `ag_ui.core` messages a run opens with. |
-| `introspection_atif.trajectory` | The ATIF models the projection writes, at `ATIF_SCHEMA_VERSION`. |
-| `introspection_atif.genai_span` | `GenAiSpan` and `GenAiSpanList`, the span a conversation read returns. |
-| `introspection_atif.genai` | The OTel GenAI message and part models. |
-| `introspection_atif.annotations` | `AnnotationState`, the annotation a span read can carry. |
-| `introspection_atif.training` | `span_to_example`: one span as an `introspection.training/v1` example (OpenAI chat messages with `trainable` on each, `tools`, an optional `rejected` reply), and its `sft_row` and `dpo_pair` views, which the Fireworks and Tinker training toolchains read. |
+| `introspection_transform.projection` | `spans_to_atif` and `AtifProjection`: a conversation's GenAI spans as one ATIF trajectory. |
+| `introspection_transform.messages` | `atif_to_messages` and `AtifConversionError`: a trajectory as the `ag_ui.core` messages a run opens with. |
+| `introspection_transform.trajectory` | The ATIF models the projection writes, at `ATIF_SCHEMA_VERSION`. |
+| `introspection_transform.genai_span` | `GenAiSpan` and `GenAiSpanList`, the span a conversation read returns. |
+| `introspection_transform.genai` | The OTel GenAI message and part models. |
+| `introspection_transform.annotations` | `AnnotationState`, the annotation a span read can carry. |
+| `introspection_transform.training` | `span_to_example`: one span as an `introspection.training/v1` example (OpenAI chat messages with `trainable` on each, `tools`, an optional `rejected` reply), and its `sft_row` and `dpo_pair` views, which the Fireworks and Tinker training toolchains read. |
 
 `introspection-sdk` re-exports each of these from its old module
 (`introspection_sdk.atif`, `introspection_sdk.atif_messages`,
@@ -49,8 +49,8 @@ imports them from the SDK keeps working.
 ```bash
 uv sync --all-extras
 uv run ruff format --check . && uv run ruff check .
-uv run ty check introspection_atif tests
-uv run pytest tests/ --cov=introspection_atif
+uv run ty check introspection_transform tests
+uv run pytest tests/ --cov=introspection_transform
 uv run deptry .
 npx --yes jscpd@5.4.1
 ```

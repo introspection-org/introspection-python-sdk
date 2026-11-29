@@ -11,8 +11,8 @@ alias whose target lives in the same package for the target object before
 the check runs. Both sides then hold the real objects, and the breakage
 rules apply to them as they do to a class that never moved.
 
-The same holds for what the SDK re-exports from ``introspection_atif``
-(``packages/introspection-atif``), a distribution of its own: the extension
+The same holds for what the SDK re-exports from ``introspection_transform``
+(``packages/introspection-transform``), a distribution of its own: the extension
 loads it, so a class there is compared as the SDK's own and a SDK model
 inheriting from one keeps its inherited members.
 
@@ -57,7 +57,7 @@ class InlineReexports(Extension):
 
 
 #: Distributions of this repository whose objects the SDK re-exports.
-REEXPORTED = ("introspection_atif",)
+REEXPORTED = ("introspection_transform",)
 
 
 def _inline(obj: Module | Class, pkgs: list[Module]) -> None:

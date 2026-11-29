@@ -294,14 +294,14 @@ jobs:
         run: npx --yes jscpd@5.4.1
 
   atif:
-    # packages/introspection-atif is its own distribution, with its own
+    # packages/introspection-transform is its own distribution, with its own
     # lock, coverage floor and duplicate-code check (its pyproject.toml and
     # .jscpd.json).
-    name: introspection-atif
+    name: introspection-transform
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: packages/introspection-atif
+        working-directory: packages/introspection-transform
     steps:
       - uses: actions/checkout@v7
 
@@ -329,12 +329,12 @@ jobs:
         run: uv run ruff check .
 
       - name: Run type checking
-        run: uv run ty check introspection_atif tests
+        run: uv run ty check introspection_transform tests
 
       - name: Run tests with coverage
         run: |
-          echo "## introspection-atif coverage" >> "$GITHUB_STEP_SUMMARY"
-          uv run pytest tests/ -v --cov=introspection_atif --cov-report=term-missing \
+          echo "## introspection-transform coverage" >> "$GITHUB_STEP_SUMMARY"
+          uv run pytest tests/ -v --cov=introspection_transform --cov-report=term-missing \
             --cov-report="markdown-append:$GITHUB_STEP_SUMMARY"
 
       - name: Check dependencies

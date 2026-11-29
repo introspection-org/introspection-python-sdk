@@ -1,4 +1,4 @@
-"""A GenAI span → a training example (:mod:`introspection_atif.training`).
+"""A GenAI span → a training example (:mod:`introspection_transform.training`).
 
 Pure-unit tests of a conversion. Spans are built as the JSON a conversation
 read returns, with the helpers the projection's tests use.
@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from introspection_atif.genai_span import GenAiSpan
-from introspection_atif.training import (
+from introspection_transform.genai_span import GenAiSpan
+from introspection_transform.training import (
     TRAINING_FORMAT,
     TrainingConversionError,
     dpo_pair,
