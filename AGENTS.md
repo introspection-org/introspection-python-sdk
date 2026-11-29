@@ -108,7 +108,7 @@ This SDK ships no framework integrations and no span converters. A framework
 emits OTel GenAI semconv spans and attaches `IntrospectionSpanProcessor`;
 there is no per-framework code here to add.
 
-`packages/introspection-atif` (re-exported as `introspection_sdk.atif`) is
+`packages/introspection-transform` (re-exported as `introspection_sdk.atif`) is
 not an exception: it reads the GenAI spans a conversation read returns and
 projects them onto Harbor's ATIF trajectory. It converts no framework's
 native format.
@@ -342,7 +342,7 @@ every PR until the next release. Run the same check locally:
 
 ```shell
 uv run griffe check introspection_sdk --search . \
-  --search packages/introspection-atif \
+  --search packages/introspection-transform \
   --against "$(git merge-base HEAD origin/main)" -e scripts/griffe_reexports.py
 ```
 

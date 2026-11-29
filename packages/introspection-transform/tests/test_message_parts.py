@@ -26,7 +26,7 @@ from typing import Any
 import pytest
 from pydantic import TypeAdapter
 
-from introspection_atif.genai import (
+from introspection_transform.genai import (
     BinaryPart,
     CompactionPart,
     FilePart,

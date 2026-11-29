@@ -1,6 +1,6 @@
-"""OTel GenAI message and part models, from :mod:`introspection_atif`."""
+"""OTel GenAI message and part models, from :mod:`introspection_transform`."""
 
-from introspection_atif.genai import (
+from introspection_transform.genai import (
     BinaryPart,
     CompactionPart,
     FilePart,

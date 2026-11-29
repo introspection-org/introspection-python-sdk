@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "introspection-atif"
+name = "introspection-transform"
 version = "0.1.0"
 description = "GenAI spans to a Harbor ATIF trajectory, and an ATIF trajectory to the AG-UI messages that open a run"
 readme = "README.md"
@@ -28,16 +28,16 @@ test = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["introspection_atif"]
+packages = ["introspection_transform"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/README.md", "/introspection_atif"]
+include = ["/README.md", "/introspection_transform"]
 
 [tool.ruff]
 extend = "../../pyproject.toml"
 
 [tool.coverage.run]
-source = ["introspection_atif"]
+source = ["introspection_transform"]
 branch = true
 
 [tool.coverage.report]
@@ -46,7 +46,7 @@ show_missing = true
 precision = 1
 
 [tool.deptry]
-known_first_party = ["introspection_atif"]
+known_first_party = ["introspection_transform"]
 optional_dependencies_dev_groups = ["test"]
 
 [dependency-groups]

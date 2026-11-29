@@ -16,7 +16,7 @@
       ],
       "exclude-paths": [
         "packages/introspection-aauth",
-        "packages/introspection-atif"
+        "packages/introspection-transform"
       ]
     },
     "packages/introspection-aauth": {
@@ -34,9 +34,9 @@
         }
       ]
     },
-    "packages/introspection-atif": {
+    "packages/introspection-transform": {
       "release-type": "simple",
-      "component": "introspection-atif",
+      "component": "introspection-transform",
       "include-component-in-tag": true,
       "changelog-path": "CHANGELOG.md",
       "bump-minor-pre-major": true,

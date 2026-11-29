@@ -5,7 +5,7 @@ ATIF is Harbor's trajectory format: an object with ``schema_version``,
 record array (``introspection_sdk.schemas.trajectory``).
 
 Like trajectory-v1, an ATIF trajectory is a **projection** of the GenAI spans
-stored for a conversation (see :mod:`introspection_atif.projection`), never a second
+stored for a conversation (see :mod:`introspection_transform.projection`), never a second
 storage format.
 
 These models declare only the fields the projection writes, at one pinned

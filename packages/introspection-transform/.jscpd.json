@@ -1,6 +1,6 @@
 {
   "path": [
-    "introspection_atif"
+    "introspection_transform"
   ],
   "pattern": "**/*.py",
   "format": [

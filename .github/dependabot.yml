@@ -2,7 +2,7 @@ version: 2
 
 updates:
   # ── Python dependencies (pyproject.toml + uv.lock) ──
-  # `uv` reads uv.lock. packages/introspection-aauth and introspection-atif are
+  # `uv` reads uv.lock. packages/introspection-aauth and introspection-transform are
   # each their own uv project, not a workspace member; one entry with both directories opens one PR per group
   # across them. The root's dev tools are optional-dependency extras, which
   # Dependabot types as production, so groups match by name, not dependency-type.
@@ -10,7 +10,7 @@ updates:
     directories:
       - "/"
       - "/packages/introspection-aauth"
-      - "/packages/introspection-atif"
+      - "/packages/introspection-transform"
     schedule:
       interval: "weekly"
       day: "monday"
