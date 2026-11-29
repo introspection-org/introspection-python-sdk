@@ -36,7 +36,6 @@
     },
     "packages/introspection-transform": {
       "release-type": "simple",
-      "release-as": "0.2.0",
       "component": "introspection-transform",
       "include-component-in-tag": true,
       "changelog-path": "CHANGELOG.md",
