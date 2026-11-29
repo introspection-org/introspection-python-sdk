@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.51.2...introspection-transform-v0.2.0) (2026-11-29)
+
+
+### Bug Fixes
+
+* **transform:** describe the training format in the package metadata ([#328](https://github.com/introspection-org/introspection-python-sdk/issues/328)) ([7c6d8e0](https://github.com/introspection-org/introspection-python-sdk/commit/7c6d8e021ad7296f88c849cc83c56085862f1304))
+
 ## [0.51.2](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.1.0...introspection-transform-v0.51.2) (2026-11-29)
 
 
