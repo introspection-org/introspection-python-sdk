@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.51.2](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.1.0...introspection-transform-v0.51.2) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* install introspection-transform and import introspection_transform; introspection-atif receives no further releases.
+
+### Features
+
+* rename introspection-atif to introspection-transform, with the training format ([#323](https://github.com/introspection-org/introspection-python-sdk/issues/323)) ([a62ddc1](https://github.com/introspection-org/introspection-python-sdk/commit/a62ddc15f113d3e10b924948a19ab6ed0d8f4659))
+
+
+### Miscellaneous Chores
+
+* release 0.51.2 with the cloud 0.87 walk snapshots ([#304](https://github.com/introspection-org/introspection-python-sdk/issues/304)) ([3a55b81](https://github.com/introspection-org/introspection-python-sdk/commit/3a55b81cb28723286875443465bd6d649802bde2))
+
 ## 0.1.0 (2026-11-24)
 
 
