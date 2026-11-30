@@ -3,7 +3,8 @@
 :func:`train` renders each :func:`~introspection_transform.training.sft_row`
 with the base model's chat template and drives one :class:`TrainingAdapter`:
 :class:`FireworksAdapter`, :class:`TinkerAdapter` or :class:`BasetenAdapter`,
-each behind the extra of its name (``fireworks``, ``tinker``, ``baseten``).
+each behind the extra of its name (``fireworks``, ``tinker``, ``baseten``) and
+each a :class:`LoraAdapter` that overrides only where its SDK differs.
 :func:`sample` samples a base or trained model on the same rows through the
 same adapters, with no deployment. Importing this package needs no extra; an
 adapter imports its SDK when it is built.
@@ -27,6 +28,11 @@ from introspection_transform.trainer.loop import (
     TrainingRun,
     train,
 )
+from introspection_transform.trainer.lora import (
+    LoraAdapter,
+    LoraSampler,
+    LoraSession,
+)
 from introspection_transform.trainer.render import (
     ChatTokenizer,
     RenderError,
@@ -49,6 +55,9 @@ __all__ = [
     "ChatTokenizer",
     "EvalLoss",
     "FireworksAdapter",
+    "LoraAdapter",
+    "LoraSampler",
+    "LoraSession",
     "Prediction",
     "PromotionError",
     "ProviderRefs",
