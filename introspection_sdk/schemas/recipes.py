@@ -42,6 +42,23 @@ class RecipeValidation(ApiModel):
     diagnostics: list[RecipeValidationDiagnostic] = Field(default_factory=list)
 
 
+class RecipeTrainingSpec(ApiModel):
+    """One training spec a recipe defines, from ``training/<name>.yaml``."""
+
+    path: str
+    """Repository-relative, e.g. ``training/prompt-router.yaml``."""
+    name: str
+    agent: str | None = None
+    """The agent the spec trains, from ``agents/<name>.yaml``."""
+    provider: str | None = None
+    """``fireworks`` or ``tinker``; a provider the server adds later decodes
+    as its raw string."""
+    base_model: str | None = None
+    method: str | None = None
+    datasets: list[str] = []
+    exclude: list[str] = []
+
+
 class Recipe(ApiModel):
     id: UUID
     org_id: UUID
@@ -61,6 +78,9 @@ class Recipe(ApiModel):
     agents: list[str] | None = None
     """The agents this version defines, from ``agents/<name>.yaml``, the
     default first. ``None`` until checked."""
+    training_specs: list[RecipeTrainingSpec] | None = None
+    """The training specs this version defines, from
+    ``training/<name>.yaml``. ``None`` until checked."""
     issue_providers: list[str] | None = None
     validation: RecipeValidation | None = None
     created_by_member_id: UUID
@@ -93,6 +113,7 @@ class RecipeUpdate(BaseModel):
 __all__ = [
     "Recipe",
     "RecipeCreate",
+    "RecipeTrainingSpec",
     "RecipeUpdate",
     "RecipeValidation",
     "RecipeValidationDiagnostic",
