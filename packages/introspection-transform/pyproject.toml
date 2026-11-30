@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "introspection-transform"
-version = "0.6.0"
+version = "0.7.0"
 description = "GenAI spans to a Harbor ATIF trajectory and to introspection.training/v1 examples, and an ATIF trajectory to the AG-UI messages that open a run"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.55.0](https://github.com/introspection-org/introspection-python-sdk/compare/v0.54.0...v0.55.0) (2026-11-30)
+
+
+### Features
+
+* model the training specs a Recipe defines ([#345](https://github.com/introspection-org/introspection-python-sdk/issues/345)) ([2c243cf](https://github.com/introspection-org/introspection-python-sdk/commit/2c243cf21c6734aa8851b0b0269a22a537d08fcb))
+* **transform:** add a Baseten Loops training adapter ([#342](https://github.com/introspection-org/introspection-python-sdk/issues/342)) ([c8355af](https://github.com/introspection-org/introspection-python-sdk/commit/c8355afa811fad4e14f5dfa6f1d596d6d6cacd87))
+
 ## [0.54.0](https://github.com/introspection-org/introspection-python-sdk/compare/v0.53.1...v0.54.0) (2026-11-29)
 
 
