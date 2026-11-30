@@ -127,6 +127,12 @@ def test_on_step_reports_each_step() -> None:
         render_example(row("hi", "ok"), FakeTokenizer()).tokens
     )
     assert first.metrics == {"loss:sum": 1.0}
+    # The provider's ids reach each step, so a run can be linked to while it goes on.
+    assert first.refs == ProviderRefs(
+        session="fake-session",
+        run_id="run-1",
+        checkpoint="fake://sampler/final",
+    )
     assert first.ended_ns >= first.started_ns
 
 
