@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.4.0...introspection-transform-v0.5.0) (2026-11-30)
+
+
+### Features
+
+* **transform:** score held-out rows during training and report provider ids ([#336](https://github.com/introspection-org/introspection-python-sdk/issues/336)) ([0e36b63](https://github.com/introspection-org/introspection-python-sdk/commit/0e36b63dbe6d6da4c0bd1f789a854cee849c81ae))
+
 ## [0.4.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.3.0...introspection-transform-v0.4.0) (2026-11-30)
 
 
