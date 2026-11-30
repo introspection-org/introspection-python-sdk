@@ -1,0 +1,42 @@
+"""The training step both SDKs share: the same ``Datum``, loss and optimizer call."""
+
+from __future__ import annotations
+
+from types import ModuleType
+from typing import Any
+
+from introspection_transform.trainer.adapter import RenderedExample
+
+__all__ = ["LOSS", "datums", "lora_step"]
+
+LOSS = "cross_entropy"
+
+
+def datums(sdk_types: ModuleType, batch: list[RenderedExample]) -> list[Any]:
+    """``batch`` as the SDK's next-token ``Datum``: inputs, targets, weights."""
+    return [
+        sdk_types.Datum(
+            model_input=sdk_types.ModelInput.from_ints(example.tokens[:-1]),
+            loss_fn_inputs={
+                "target_tokens": example.tokens[1:],
+                "weights": example.weights[1:],
+            },
+        )
+        for example in batch
+    ]
+
+
+def lora_step(
+    sdk_types: ModuleType,
+    client: Any,
+    batch: list[RenderedExample],
+    learning_rate: float,
+) -> dict[str, float]:
+    """``forward_backward(..., "cross_entropy")`` then ``optim_step``."""
+    backward = client.forward_backward(datums(sdk_types, batch), LOSS)
+    optimized = client.optim_step(
+        sdk_types.AdamParams(learning_rate=learning_rate)
+    )
+    metrics = backward.result().metrics
+    optimized.result()
+    return {key: float(value) for key, value in metrics.items()}
