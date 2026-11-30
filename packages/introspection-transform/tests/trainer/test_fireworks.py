@@ -17,6 +17,8 @@ from introspection_transform.trainer import (
     METADATA_KEY,
     FireworksAdapter,
     PromotionError,
+    ProviderRefs,
+    render_example,
     sample,
     train,
 )
@@ -292,3 +294,25 @@ def test_a_sampler_that_fails_to_open_closes_its_session() -> None:
         ("delete_training_session", None),
         ("close", None),
     ]
+
+
+class FakeRunClient(FakeFireworksTrainingClient):
+    run_id = "run-abc"
+
+
+def test_fireworks_refs_name_the_session_run_and_checkpoint_and_evaluate_is_forward_only() -> (
+    None
+):
+    service = FakeFireworksService()
+    service.client = FakeRunClient()
+    adapter = FireworksAdapter(service)
+    session = adapter.open(BASE, 8, TRAINING_ID)
+    assert adapter.refs(session).checkpoint is None
+    examples = [render_example(row("hi", "ok"), FakeTokenizer())]
+    assert adapter.evaluate(session, examples) == {"loss:sum": 2.0}
+    (forward,) = service.client.calls
+    assert forward[0] == "forward" and forward[2] == "cross_entropy"
+    adapter.save(session, "final")
+    assert adapter.refs(session) == ProviderRefs(
+        session=SESSION, run_id="run-abc", checkpoint="sampler://final"
+    )

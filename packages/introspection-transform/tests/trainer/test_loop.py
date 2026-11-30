@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from introspection_transform.trainer import (
+    ProviderRefs,
     RenderError,
     StepReport,
     render_example,
@@ -153,3 +154,53 @@ def test_no_rows_trains_no_steps() -> None:
         max_steps=3,
     )
     assert run.steps == 0
+
+
+def test_held_out_rows_are_scored_forward_only_every_n_steps_and_after_the_last() -> (
+    None
+):
+    adapter = FakeAdapter()
+    reports: list[StepReport] = []
+    held_out = [row("x", "ok"), row("y", "no")]
+    run = train(
+        ROWS,
+        adapter,
+        FakeTokenizer(),
+        base_model="base",
+        training_id=TRAINING_ID,
+        batch_size=1,
+        max_steps=5,
+        eval_rows=held_out,
+        eval_every=2,
+        on_step=reports.append,
+    )
+    assert [(e.step, e.loss) for e in run.eval_losses] == [
+        (2, 0.5),
+        (4, 0.5),
+        (5, 0.5),
+    ]
+    assert [r.eval_loss for r in reports] == [None, 0.5, None, 0.5, 0.5]
+    # Forward passes batch the held-out rows; none is a training step.
+    assert [call for call in adapter.calls if call[0] == "evaluate"] == [
+        ("evaluate", 1)
+    ] * 6
+    assert (run.train_examples, run.eval_examples) == (5, 2)
+    assert run.refs == ProviderRefs(
+        session="fake-session",
+        run_id="run-1",
+        checkpoint="fake://sampler/final",
+    )
+
+
+def test_without_held_out_rows_nothing_is_evaluated() -> None:
+    adapter = FakeAdapter()
+    run = train(
+        ROWS,
+        adapter,
+        FakeTokenizer(),
+        base_model="base",
+        training_id=TRAINING_ID,
+        eval_every=1,
+    )
+    assert run.eval_losses == [] and run.eval_examples == 0
+    assert not [call for call in adapter.calls if call[0] == "evaluate"]

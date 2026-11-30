@@ -22,10 +22,11 @@ from typing import Any
 
 from introspection_transform.trainer.adapter import (
     METADATA_KEY,
+    ProviderRefs,
     RenderedExample,
 )
 from introspection_transform.trainer.extras import require
-from introspection_transform.trainer.lora import Reply, lora_step
+from introspection_transform.trainer.lora import Reply, lora_forward, lora_step
 
 __all__ = [
     "SERVERLESS_URL",
@@ -43,11 +44,12 @@ class PromotionError(RuntimeError):
     """The saved weights could not be promoted to a model."""
 
 
-@dataclass(frozen=True)
+@dataclass
 class FireworksSession:
     service: Any
     client: Any
     base_model: str
+    checkpoint: str | None = None
 
 
 @dataclass(frozen=True)
@@ -108,6 +110,19 @@ class FireworksAdapter:
     ) -> dict[str, float]:
         return lora_step(self._sdk, session.client, batch, learning_rate)
 
+    def evaluate(
+        self, session: FireworksSession, batch: list[RenderedExample]
+    ) -> dict[str, float]:
+        return lora_forward(self._sdk, session.client, batch)
+
+    def refs(self, session: FireworksSession) -> ProviderRefs:
+        """The training session's name, the run's ``run-<hex>`` id and the saved sampler weights."""
+        return ProviderRefs(
+            session=getattr(session.service, "training_session_name", None),
+            run_id=getattr(session.client, "run_id", None),
+            checkpoint=session.checkpoint,
+        )
+
     def save(self, session: FireworksSession, name: str) -> str:
         """Saves the weights for sampling; with ``output_model_id``, promotes
         them and returns the model's name.
@@ -117,6 +132,7 @@ class FireworksAdapter:
                 ``name``.
         """
         path = session.client.save_weights_for_sampler(name).result().path
+        session.checkpoint = path
         if not self._output_model_id:
             return path
         platform = self._platform or self._sdk.FireworksClient(
