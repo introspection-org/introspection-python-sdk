@@ -648,6 +648,7 @@ def test_04_recipe(world: World) -> None:
             "created_at": "[timestamp]",
             "updated_at": "[timestamp]",
             "agents": IsOneOf(None, IsInstance(list)),
+            "training_specs": IsOneOf(None, IsInstance(list)),
             "issue_providers": IsOneOf(None, IsInstance(list)),
             "git_commit_subject": None,
             "mcp_servers": [

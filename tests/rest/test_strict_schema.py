@@ -108,6 +108,61 @@ def test_strict_names_the_route_and_every_unmodelled_path(fake_api: FakeAPI):
 
 
 @pytest.mark.usefixtures("strict")
+def test_strict_models_a_recipes_training_specs(fake_api: FakeAPI):
+    spec = {
+        "path": "training/prompt-router.yaml",
+        "name": "prompt-router",
+        "agent": "router",
+        "provider": "fireworks",
+        "base_model": "accounts/fireworks/models/qwen3-8b",
+        "method": "sft",
+        "datasets": ["datasets/routes.jsonl"],
+        "exclude": ["datasets/held-out.jsonl"],
+    }
+    minimal = {"path": "training/other.yaml", "name": "other"}
+    fake_api.add(
+        "GET",
+        "/v1/recipes",
+        json_body={
+            "records": [
+                _recipe(training_specs=[spec, minimal]),
+                _recipe(training_specs=None),
+            ],
+            "count": 2,
+        },
+    )
+
+    page = Recipes(fake_api.client()).list(project=PROJECT_ID)
+    checked, unchecked = page.records
+
+    assert checked.training_specs is not None
+    full, bare = checked.training_specs
+    assert full.model_dump() == spec
+    assert (bare.agent, bare.provider, bare.datasets, bare.exclude) == (
+        None,
+        None,
+        [],
+        [],
+    )
+    assert unchecked.training_specs is None
+
+
+@pytest.mark.usefixtures("strict")
+def test_strict_reports_an_unmodelled_training_spec_field(fake_api: FakeAPI):
+    spec = {"path": "training/a.yaml", "name": "a", "provider": "new", "x": 1}
+    fake_api.add(
+        "GET",
+        f"/v1/recipes/{RECIPE_ID}",
+        json_body=_recipe(training_specs=[spec]),
+    )
+
+    with pytest.raises(SchemaDriftError) as caught:
+        Recipes(fake_api.client()).get(UUID(RECIPE_ID))
+
+    assert caught.value.fields == ["$.training_specs[0].x"]
+
+
+@pytest.mark.usefixtures("strict")
 def test_strict_reports_a_nested_field_and_leaves_open_maps_alone(
     fake_api: FakeAPI,
 ):
