@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from introspection_transform.trainer import RenderError, train
+from introspection_transform.trainer import (
+    RenderError,
+    StepReport,
+    render_example,
+    train,
+)
 from introspection_transform.training import (
     TrainingExample,
     TrainingMessage,
@@ -83,3 +88,68 @@ def test_an_sft_row_of_a_training_example_trains() -> None:
     adapter = FakeAdapter()
     run(adapter, [sft_row(example)])
     assert adapter.batches[0][0].weights[-3:] == [1.0, 1.0, 1.0]
+
+
+def test_max_steps_takes_exactly_that_many_steps_across_epochs() -> None:
+    adapter = FakeAdapter()
+    run = train(
+        [row("a", "1"), row("b", "2"), row("c", "3")],
+        adapter,
+        FakeTokenizer(),
+        base_model="base",
+        training_id=TRAINING_ID,
+        batch_size=2,
+        epochs=50,
+        max_steps=5,
+    )
+    assert run.steps == 5
+    # Three rows in batches of two: 2, 1, then a fresh epoch's 2, 1, 2.
+    assert [len(batch) for batch in adapter.batches] == [2, 1, 2, 1, 2]
+
+
+def test_on_step_reports_each_step() -> None:
+    reports: list[StepReport] = []
+    train(
+        [row("hi", "ok"), row("yo", "no")],
+        FakeAdapter(),
+        FakeTokenizer(),
+        base_model="base",
+        training_id=TRAINING_ID,
+        batch_size=1,
+        on_step=reports.append,
+    )
+    assert [report.step for report in reports] == [1, 2]
+    first = reports[0]
+    assert (first.examples, first.trained_tokens) == (1, 3)
+    assert first.tokens == len(
+        render_example(row("hi", "ok"), FakeTokenizer()).tokens
+    )
+    assert first.metrics == {"loss:sum": 1.0}
+    assert first.ended_ns >= first.started_ns
+
+
+def test_a_row_over_max_seq_len_opens_nothing() -> None:
+    adapter = FakeAdapter()
+    with pytest.raises(RenderError, match="over max_seq_len 4"):
+        train(
+            [row("hello", "ok")],
+            adapter,
+            FakeTokenizer(),
+            base_model="base",
+            training_id=TRAINING_ID,
+            max_seq_len=4,
+        )
+    assert adapter.calls == []
+
+
+def test_no_rows_trains_no_steps() -> None:
+    adapter = FakeAdapter()
+    run = train(
+        [],
+        adapter,
+        FakeTokenizer(),
+        base_model="base",
+        training_id=TRAINING_ID,
+        max_steps=3,
+    )
+    assert run.steps == 0

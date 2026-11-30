@@ -17,7 +17,7 @@ from typing import Any, Protocol, TypeVar
 
 from pydantic import BaseModel
 
-from introspection_transform.trainer.render import ChatTokenizer
+from introspection_transform.trainer.render import ChatTokenizer, chat_message
 
 __all__ = [
     "Prediction",
@@ -80,10 +80,7 @@ class SamplingAdapter(Protocol[Sampler]):
 def _messages(
     row: Mapping[str, Any],
 ) -> tuple[list[dict[str, Any]], str | None]:
-    messages = [
-        {key: value for key, value in message.items() if key != "trainable"}
-        for message in row["messages"]
-    ]
+    messages = [chat_message(message) for message in row["messages"]]
     flags = [bool(message.get("trainable")) for message in row["messages"]]
     if True not in flags:
         return messages, None
