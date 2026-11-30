@@ -60,6 +60,9 @@ class StepReport(BaseModel):
     metrics: dict[str, float]
     eval_loss: float | None = None
     """The held-out loss after this step, when the run evaluated after it."""
+    refs: ProviderRefs = ProviderRefs()
+    """Where the run lives on the provider's side, known from its first step: a page can link
+    to the provider while the run goes on."""
 
 
 def train(
@@ -144,6 +147,7 @@ def train(
                         ended_ns=time.time_ns(),
                         metrics=result,
                         eval_loss=eval_loss,
+                        refs=adapter.refs(session),
                     )
                 )
         path = adapter.save(session, "final")
