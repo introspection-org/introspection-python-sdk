@@ -6,7 +6,13 @@ from typing import Protocol, TypeVar
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-__all__ = ["METADATA_KEY", "RenderedExample", "Session", "TrainingAdapter"]
+__all__ = [
+    "METADATA_KEY",
+    "ProviderRefs",
+    "RenderedExample",
+    "Session",
+    "TrainingAdapter",
+]
 
 METADATA_KEY = "introspection_training_id"
 
@@ -30,6 +36,17 @@ class RenderedExample(BaseModel):
         return self
 
 
+class ProviderRefs(BaseModel):
+    """Where a run lives on the provider's side, for links and cleanup."""
+
+    session: str | None = None
+    """The provider's session: a Fireworks training session name, a Tinker session id."""
+    run_id: str | None = None
+    """The provider's training run: Fireworks' ``run-<hex>``, Tinker's model id."""
+    checkpoint: str | None = None
+    """The sampler weights the run saved, a session-scoped path."""
+
+
 class TrainingAdapter(Protocol[Session]):
     """One provider's LoRA training calls, as :func:`train` makes them.
 
@@ -50,8 +67,18 @@ class TrainingAdapter(Protocol[Session]):
         """One cross-entropy forward/backward and one Adam step; its metrics."""
         ...
 
+    def evaluate(
+        self, session: Session, batch: list[RenderedExample]
+    ) -> dict[str, float]:
+        """One cross-entropy forward pass, no backward pass or step; its metrics."""
+        ...
+
     def save(self, session: Session, name: str) -> str:
         """Saves the weights for sampling; returns their path."""
+        ...
+
+    def refs(self, session: Session) -> ProviderRefs:
+        """The session's provider ids, and its saved checkpoint once saved."""
         ...
 
     def close(self, session: Session, ok: bool) -> None:

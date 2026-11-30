@@ -11,6 +11,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from introspection_transform.trainer.adapter import (
+    ProviderRefs,
     RenderedExample,
     Session,
     TrainingAdapter,
@@ -20,17 +21,28 @@ from introspection_transform.trainer.render import (
     render_example,
 )
 
-__all__ = ["StepReport", "TrainingRun", "train"]
+__all__ = ["EvalLoss", "StepReport", "TrainingRun", "train"]
 
 logger = logging.getLogger(__name__)
 
 
+class EvalLoss(BaseModel):
+    """The held-out loss after a training step, per weighted token."""
+
+    step: int
+    loss: float
+
+
 class TrainingRun(BaseModel):
-    """A finished run: the sampler weights' path and each step's metrics."""
+    """A finished run: the sampler weights' path, each step's metrics, the held-out losses."""
 
     path: str
     steps: int
     metrics: list[dict[str, float]]
+    eval_losses: list[EvalLoss] = []
+    train_examples: int = 0
+    eval_examples: int = 0
+    refs: ProviderRefs = ProviderRefs()
 
 
 class StepReport(BaseModel):
@@ -46,6 +58,8 @@ class StepReport(BaseModel):
     started_ns: int
     ended_ns: int
     metrics: dict[str, float]
+    eval_loss: float | None = None
+    """The held-out loss after this step, when the run evaluated after it."""
 
 
 def train(
@@ -64,6 +78,8 @@ def train(
     stop_tokens: Sequence[int] | None = None,
     max_seq_len: int | None = None,
     on_step: Callable[[StepReport], None] | None = None,
+    eval_rows: Sequence[Mapping[str, Any]] = (),
+    eval_every: int | None = None,
 ) -> TrainingRun:
     """LoRA SFT on ``rows`` (:func:`~introspection_transform.training.sft_row`).
 
@@ -76,6 +92,9 @@ def train(
     :func:`~introspection_transform.trainer.render_example`); pass
     :func:`~introspection_transform.trainer.generation_stop_tokens`.
     ``on_step`` is called after each step, for progress and telemetry.
+    With ``eval_rows``, a forward pass with no backward pass or step scores
+    them after every ``eval_every`` steps and after the last one, as the loss
+    summed over their weighted tokens per weighted token.
 
     Raises:
         RenderError: a row cannot be rendered, or renders longer than
@@ -85,18 +104,33 @@ def train(
         render_example(row, tokenizer, stop_tokens, max_seq_len)
         for row in rows
     ]
+    held_out = [
+        render_example(row, tokenizer, stop_tokens, max_seq_len)
+        for row in eval_rows
+    ]
     order = random.Random(seed)
+    batches = list(_batches(examples, order, epochs, max_steps, batch_size))
     session = adapter.open(base_model, lora_rank, training_id)
     metrics: list[dict[str, float]] = []
+    eval_losses: list[EvalLoss] = []
     try:
-        for batch in _batches(examples, order, epochs, max_steps, batch_size):
+        for batch in batches:
             started = time.time_ns()
             result = adapter.step(session, batch, learning_rate)
             metrics.append(result)
+            step = len(metrics)
             logger.debug(
                 "Trained a step",
-                extra={"training_id": training_id, "step": len(metrics)},
+                extra={"training_id": training_id, "step": step},
             )
+            eval_loss = None
+            if held_out and (
+                step == len(batches) or (eval_every and step % eval_every == 0)
+            ):
+                eval_loss = _held_out_loss(
+                    adapter, session, held_out, batch_size
+                )
+                eval_losses.append(EvalLoss(step=step, loss=eval_loss))
             if on_step is not None:
                 on_step(
                     StepReport(
@@ -109,14 +143,40 @@ def train(
                         started_ns=started,
                         ended_ns=time.time_ns(),
                         metrics=result,
+                        eval_loss=eval_loss,
                     )
                 )
         path = adapter.save(session, "final")
+        refs = adapter.refs(session)
     except BaseException:
         adapter.close(session, False)
         raise
     adapter.close(session, True)
-    return TrainingRun(path=path, steps=len(metrics), metrics=metrics)
+    return TrainingRun(
+        path=path,
+        steps=len(metrics),
+        metrics=metrics,
+        eval_losses=eval_losses,
+        train_examples=len(examples),
+        eval_examples=len(held_out),
+        refs=refs,
+    )
+
+
+def _held_out_loss(
+    adapter: TrainingAdapter[Session],
+    session: Session,
+    held_out: list[RenderedExample],
+    batch_size: int,
+) -> float:
+    """The held-out loss per weighted token, from forward passes in batches."""
+    total = 0.0
+    weighted = 0.0
+    for first in range(0, len(held_out), batch_size):
+        batch = held_out[first : first + batch_size]
+        total += float(adapter.evaluate(session, batch).get("loss:sum", 0.0))
+        weighted += sum(sum(example.weights[1:]) for example in batch)
+    return total / max(weighted, 1.0)
 
 
 def _batches(

@@ -11,7 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from introspection_transform.trainer import RenderedExample, render_example
+from introspection_transform.trainer import (
+    ProviderRefs,
+    RenderedExample,
+    render_example,
+)
 
 ROLES = {"system": 1, "user": 2, "assistant": 3, "tool": 4}
 END = 0
@@ -114,9 +118,26 @@ class FakeAdapter:
         self.calls.append(("step", len(batch), learning_rate))
         return {"loss:sum": float(len(self.batches))}
 
+    def evaluate(
+        self, session: str, batch: list[RenderedExample]
+    ) -> dict[str, float]:
+        self.calls.append(("evaluate", len(batch)))
+        # Half a unit of loss per weighted token.
+        return {
+            "loss:sum": 0.5
+            * sum(sum(example.weights[1:]) for example in batch)
+        }
+
     def save(self, session: str, name: str) -> str:
         self.calls.append(("save", name))
         return f"fake://sampler/{name}"
+
+    def refs(self, session: str) -> ProviderRefs:
+        return ProviderRefs(
+            session="fake-session",
+            run_id="run-1",
+            checkpoint="fake://sampler/final",
+        )
 
     def close(self, session: str, ok: bool) -> None:
         self.calls.append(("close", ok))
@@ -143,12 +164,18 @@ class Backward:
 class FakeTrainingClient:
     """The training client both SDKs return, recording every call."""
 
+    model_id: str | None = None
+
     def __init__(self) -> None:
         self.calls: list[tuple[str, Any, Any]] = []
 
     def forward_backward(self, data: list[Any], loss_fn: str) -> Future:
         self.calls.append(("forward_backward", data, loss_fn))
         return Future(Backward({"loss:sum": 6.0}))
+
+    def forward(self, data: list[Any], loss_fn: str) -> Future:
+        self.calls.append(("forward", data, loss_fn))
+        return Future(Backward({"loss:sum": 2.0}))
 
     def optim_step(self, adam_params: Any) -> Future:
         self.calls.append(("optim_step", adam_params, None))

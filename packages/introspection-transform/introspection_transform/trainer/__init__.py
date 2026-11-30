@@ -11,6 +11,7 @@ its SDK when it is built.
 
 from introspection_transform.trainer.adapter import (
     METADATA_KEY,
+    ProviderRefs,
     RenderedExample,
     TrainingAdapter,
 )
@@ -19,7 +20,12 @@ from introspection_transform.trainer.fireworks import (
     FireworksAdapter,
     PromotionError,
 )
-from introspection_transform.trainer.loop import StepReport, TrainingRun, train
+from introspection_transform.trainer.loop import (
+    EvalLoss,
+    StepReport,
+    TrainingRun,
+    train,
+)
 from introspection_transform.trainer.render import (
     ChatTokenizer,
     RenderError,
@@ -39,9 +45,11 @@ from introspection_transform.trainer.tinker import TinkerAdapter
 __all__ = [
     "METADATA_KEY",
     "ChatTokenizer",
+    "EvalLoss",
     "FireworksAdapter",
     "Prediction",
     "PromotionError",
+    "ProviderRefs",
     "ProviderExtraMissing",
     "RenderError",
     "RenderedExample",

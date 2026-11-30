@@ -13,19 +13,21 @@ from typing import Any
 
 from introspection_transform.trainer.adapter import (
     METADATA_KEY,
+    ProviderRefs,
     RenderedExample,
 )
 from introspection_transform.trainer.extras import require
-from introspection_transform.trainer.lora import Reply, lora_step
+from introspection_transform.trainer.lora import Reply, lora_forward, lora_step
 
 __all__ = ["TinkerAdapter", "TinkerSampler", "TinkerSession"]
 
 
-@dataclass(frozen=True)
+@dataclass
 class TinkerSession:
     service: Any
     client: Any
     metadata: dict[str, str]
+    checkpoint: str | None = None
 
 
 @dataclass(frozen=True)
@@ -72,11 +74,29 @@ class TinkerAdapter:
             self._tinker.types, session.client, batch, learning_rate
         )
 
+    def evaluate(
+        self, session: TinkerSession, batch: list[RenderedExample]
+    ) -> dict[str, float]:
+        return lora_forward(self._tinker.types, session.client, batch)
+
+    def refs(self, session: TinkerSession) -> ProviderRefs:
+        """The Tinker session's id, the training model's id and the saved sampler path."""
+        try:
+            session_id = session.service.holder.get_session_id()
+        except (AttributeError, AssertionError):
+            session_id = None  # a fake, or a client with no session yet
+        return ProviderRefs(
+            session=session_id,
+            run_id=getattr(session.client, "model_id", None),
+            checkpoint=session.checkpoint,
+        )
+
     def save(self, session: TinkerSession, name: str) -> str:
         saved = session.client.save_weights_for_sampler(
             name, user_metadata=session.metadata
         )
-        return saved.result().path
+        session.checkpoint = saved.result().path
+        return session.checkpoint
 
     def close(self, session: TinkerSession, ok: bool) -> None:
         session.service.close("success" if ok else "errored").result()

@@ -7,7 +7,7 @@ from typing import Any
 
 from introspection_transform.trainer.adapter import RenderedExample
 
-__all__ = ["LOSS", "Reply", "datums", "lora_step"]
+__all__ = ["LOSS", "Reply", "datums", "lora_forward", "lora_step"]
 
 LOSS = "cross_entropy"
 
@@ -50,3 +50,13 @@ def lora_step(
     metrics = backward.result().metrics
     optimized.result()
     return {key: float(value) for key, value in metrics.items()}
+
+
+def lora_forward(
+    sdk_types: ModuleType, client: Any, batch: list[RenderedExample]
+) -> dict[str, float]:
+    """``forward(..., "cross_entropy")``: the loss with no backward pass or step."""
+    forward = client.forward(datums(sdk_types, batch), LOSS)
+    return {
+        key: float(value) for key, value in forward.result().metrics.items()
+    }

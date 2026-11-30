@@ -14,7 +14,9 @@ import tinker
 
 from introspection_transform.trainer import (
     METADATA_KEY,
+    ProviderRefs,
     TinkerAdapter,
+    render_example,
     sample,
     train,
 )
@@ -32,6 +34,8 @@ METADATA = {METADATA_KEY: TRAINING_ID}
 
 
 class FakeTinkerService:
+    holder: Any = None
+
     def __init__(self) -> None:
         self.client = FakeTrainingClient()
         self.calls: list[tuple[str, Any]] = []
@@ -163,3 +167,31 @@ def test_sampling_the_base_model_on_tinker() -> None:
         "create_sampling_client",
         {"model_path": None, "base_model": "Qwen/Qwen3-8B"},
     )
+
+
+class FakeHolder:
+    def __init__(self, session_id: str | None) -> None:
+        self.session_id = session_id
+
+    def get_session_id(self) -> str:
+        assert self.session_id is not None, "no session"
+        return self.session_id
+
+
+def test_tinker_refs_name_the_session_model_and_checkpoint_and_evaluate_is_forward_only() -> (
+    None
+):
+    service = FakeTinkerService()
+    service.holder = FakeHolder("sess-1")
+    service.client.model_id = "sess-1:train:0"
+    adapter = TinkerAdapter(service)
+    session = adapter.open("Qwen/Qwen3-8B", 8, TRAINING_ID)
+    examples = [render_example(row("hi", "ok"), FakeTokenizer())]
+    assert adapter.evaluate(session, examples) == {"loss:sum": 2.0}
+    assert service.client.calls[0][0] == "forward"
+    adapter.save(session, "final")
+    assert adapter.refs(session) == ProviderRefs(
+        session="sess-1", run_id="sess-1:train:0", checkpoint="sampler://final"
+    )
+    service.holder = FakeHolder(None)
+    assert adapter.refs(session).session is None
