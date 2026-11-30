@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.56.0](https://github.com/introspection-org/introspection-python-sdk/compare/v0.55.0...v0.56.0) (2026-11-30)
+
+
+### Features
+
+* model an endpoint's training provider and the training kind ([#346](https://github.com/introspection-org/introspection-python-sdk/issues/346)) ([bd101b5](https://github.com/introspection-org/introspection-python-sdk/commit/bd101b555a32d74a0e4b7b85172ea10416fa6985))
+
 ## [0.55.0](https://github.com/introspection-org/introspection-python-sdk/compare/v0.54.0...v0.55.0) (2026-11-30)
 
 
