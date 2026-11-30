@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.2.0...introspection-transform-v0.3.0) (2026-11-30)
+
+
+### Features
+
+* **transform:** add a Fireworks and Tinker LoRA SFT loop behind extras ([#331](https://github.com/introspection-org/introspection-python-sdk/issues/331)) ([05dbcd4](https://github.com/introspection-org/introspection-python-sdk/commit/05dbcd49403409155b7b75a9744f100a21b65a6f))
+
+
+### Bug Fixes
+
+* **transform:** both extras install transformers and jinja2 ([#333](https://github.com/introspection-org/introspection-python-sdk/issues/333)) ([1c41594](https://github.com/introspection-org/introspection-python-sdk/commit/1c41594b69a3606430149ac07908bd9e569cc43e))
+
 ## [0.2.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.51.2...introspection-transform-v0.2.0) (2026-11-29)
 
 
