@@ -53,7 +53,9 @@ from introspection_transform.trainer import (
 rows = [sft_row(example) for example in examples]
 tokenizer = AutoTokenizer.from_pretrained("zai-org/GLM-5.3-Flash")
 stops = generation_stop_tokens("zai-org/GLM-5.3-Flash")
-adapter = FireworksAdapter(output_model_id=f"router-{training_id}")  # or TinkerAdapter()
+adapter = FireworksAdapter(
+    output_model_id=f"router-{training_id}"
+)  # or TinkerAdapter()
 run = train(
     rows,
     adapter,  # the SDK reads FIREWORKS_API_KEY / TINKER_API_KEY
