@@ -3,9 +3,9 @@
 Each row's prompt (every message before its first trainable one, or every
 message when none is trainable) is rendered with the base model's chat
 template and the generation prompt, sampled at temperature 0, and cut at the
-first stop token. The reply's text drops special tokens and any reasoning
-block (``<think>...</think>``); pass ``parse`` for a model whose replies need
-more. Scoring is the caller's: :class:`Prediction` carries the row's
+first stop token. The reply's text is what follows its last special token
+(the chat format's content marker), without a ``<think>...</think>`` block;
+pass ``parse`` for a model whose replies need more. Scoring is the caller's: :class:`Prediction` carries the row's
 reference reply, its last trainable message, beside the text.
 """
 
@@ -110,10 +110,26 @@ def prompt_tokens(
 def reply_text(
     tokens: Sequence[int], tokenizer: Any, stop_tokens: Sequence[int]
 ) -> tuple[str, bool]:
-    """The reply's text through its first stop token, and whether it had one."""
+    """The reply's text through its first stop token, and whether it had one.
+
+    Chat formats put a header before the content and mark where the content
+    starts with a special token (Muse Glimmer's `` to=user<|message|>``,
+    Inkling's ``<|content_text|>``, GLM's ``</think>``), so the text is what
+    follows the reply's last special token, once closing ones are dropped
+    (Inkling ends its content with ``<|end_message|>``). A reasoning block
+    written as plain text (``<think>...</think>``) is dropped as well.
+    """
     stops = set(stop_tokens)
     end = next((i for i, token in enumerate(tokens) if token in stops), None)
     kept = list(tokens if end is None else tokens[:end])
+    special = set(getattr(tokenizer, "all_special_ids", ()) or ())
+    while (
+        kept and kept[-1] in special
+    ):  # a closing marker (Inkling's <|end_message|>)
+        kept.pop()
+    marks = [i for i, token in enumerate(kept) if token in special]
+    if marks:
+        kept = kept[marks[-1] + 1 :]
     text = tokenizer.decode(kept, skip_special_tokens=True)
     if "</think>" in text:
         text = _REASONING.sub("", text, count=1)

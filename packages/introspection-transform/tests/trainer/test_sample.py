@@ -135,3 +135,15 @@ def test_the_sampler_is_closed_when_sampling_fails() -> None:
             stop_tokens=[END],
         )
     assert adapter.calls[-1] == ("close",)
+
+
+def test_the_text_is_what_follows_the_last_special_token() -> None:
+    # Muse Glimmer: " to=user<|message|>{...}<|eot|>"; 5 stands in for <|message|>.
+    reply = [*tokens(" to=user"), 5, *tokens('{"a": 1}'), END]
+    assert reply_text(reply, FakeTokenizer(), [END]) == ('{"a": 1}', True)
+    # Inkling: "<|message_model|><|content_text|>{...}<|end_message|><|stop|>".
+    closed = [6, 7, *tokens('{"a": 1}'), 8, END]
+    assert reply_text(closed, FakeTokenizer(), [END]) == ('{"a": 1}', True)
+    # A tokenizer that names no special tokens keeps the whole reply.
+    plain = type("Plain", (FakeTokenizer,), {"all_special_ids": None})()
+    assert reply_text(tokens("ok"), plain, [END]) == ("ok", False)

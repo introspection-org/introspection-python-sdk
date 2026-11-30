@@ -38,6 +38,9 @@ class FakeTokenizer:
         self.reply_end = reply_end
         self.calls: list[dict[str, Any]] = []
 
+    all_special_ids = list(range(32))
+    """Role ids, ``END`` and the newline: everything below 32."""
+
     def decode(
         self, tokens: list[int], skip_special_tokens: bool = False
     ) -> str:
