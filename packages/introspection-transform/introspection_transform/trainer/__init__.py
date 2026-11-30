@@ -1,12 +1,12 @@
-"""LoRA SFT on ``introspection.training/v1`` rows, on Fireworks or Tinker.
+"""LoRA SFT on ``introspection.training/v1`` rows: Fireworks, Tinker, Loops.
 
 :func:`train` renders each :func:`~introspection_transform.training.sft_row`
 with the base model's chat template and drives one :class:`TrainingAdapter`:
-:class:`FireworksAdapter` behind the ``fireworks`` extra or
-:class:`TinkerAdapter` behind the ``tinker`` extra. :func:`sample` samples a
-base or trained model on the same rows through the same adapters, with no
-deployment. Importing this package needs neither extra; an adapter imports
-its SDK when it is built.
+:class:`FireworksAdapter`, :class:`TinkerAdapter` or :class:`BasetenAdapter`,
+each behind the extra of its name (``fireworks``, ``tinker``, ``baseten``).
+:func:`sample` samples a base or trained model on the same rows through the
+same adapters, with no deployment. Importing this package needs no extra; an
+adapter imports its SDK when it is built.
 """
 
 from introspection_transform.trainer.adapter import (
@@ -15,6 +15,7 @@ from introspection_transform.trainer.adapter import (
     RenderedExample,
     TrainingAdapter,
 )
+from introspection_transform.trainer.baseten import BasetenAdapter
 from introspection_transform.trainer.extras import ProviderExtraMissing
 from introspection_transform.trainer.fireworks import (
     FireworksAdapter,
@@ -44,6 +45,7 @@ from introspection_transform.trainer.tinker import TinkerAdapter
 
 __all__ = [
     "METADATA_KEY",
+    "BasetenAdapter",
     "ChatTokenizer",
     "EvalLoss",
     "FireworksAdapter",

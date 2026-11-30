@@ -30,12 +30,13 @@ row = sft_row(example)  # {"messages": [...]} for Fireworks or Tinker SFT
 ## Training
 
 `introspection_transform.trainer` runs LoRA SFT on `introspection.training/v1`
-SFT rows on Fireworks or Tinker. Each provider is an optional extra; neither
-pulls in `torch`:
+SFT rows on Fireworks, Tinker or Baseten Loops. Each provider is an optional
+extra; none pulls in `torch`:
 
 ```bash
 pip install "introspection-transform[tinker]"     # tinker
 pip install "introspection-transform[fireworks]"  # fireworks-ai[training-sdk], transformers
+pip install "introspection-transform[baseten]"    # baseten-loops (Python 3.12+), transformers
 ```
 
 ```python
@@ -43,6 +44,7 @@ from transformers import AutoTokenizer
 
 from introspection_transform import sft_row
 from introspection_transform.trainer import (
+    BasetenAdapter,
     FireworksAdapter,
     TinkerAdapter,
     generation_stop_tokens,
@@ -55,10 +57,10 @@ tokenizer = AutoTokenizer.from_pretrained("zai-org/GLM-5.3-Flash")
 stops = generation_stop_tokens("zai-org/GLM-5.3-Flash")
 adapter = FireworksAdapter(
     output_model_id=f"router-{training_id}"
-)  # or TinkerAdapter()
+)  # or TinkerAdapter(), or BasetenAdapter()
 run = train(
     rows,
-    adapter,  # the SDK reads FIREWORKS_API_KEY / TINKER_API_KEY
+    adapter,  # the SDK reads FIREWORKS_API_KEY / TINKER_API_KEY / BASETEN_API_KEY
     tokenizer,
     base_model="accounts/fireworks/models/glm-5p3-flash",  # Tinker: zai-org/GLM-5.3-Flash:peft:262144
     training_id=training_id,  # stamped on provider objects as introspection_training_id
@@ -68,7 +70,7 @@ run = train(
     batch_size=16,
     learning_rate=1e-4,
 )
-run.path  # accounts/<account>/models/router-<id> on Fireworks; a tinker:// path on Tinker
+run.path  # accounts/<account>/models/router-<id> on Fireworks; a tinker:// or bt:// path
 
 predictions = sample(
     holdout_rows,
@@ -100,9 +102,9 @@ model first, and the run returns that model. `TrainingAdapter` is the protocol
 each provider implements.
 
 `sample` samples a base or trained model on the same rows, with no deployment,
-through `SamplingAdapter`, which both adapters also implement: Tinker samples a
-`tinker://` path directly; Fireworks loads a promoted adapter into a LoRA session
-and samples a snapshot of it. Replies are cut at the first stop token, and a
+through `SamplingAdapter`, which every adapter also implements: Tinker samples a
+`tinker://` path and Loops a `bt://` path directly; Fireworks loads a promoted
+adapter into a LoRA session and samples a snapshot of it. Replies are cut at the first stop token, and a
 leading reasoning block is dropped; pass `parse` for a model that needs more.
 
 [tinker-cookbook](https://github.com/thinking-machines-lab/tinker-cookbook)
@@ -110,6 +112,27 @@ was the reference design (its supervised loop and its per-message
 `trainable` weights). Neither it nor `tml-renderers`, its renderer layer, is a
 dependency, since both import `torch`. Not mapped: DPO and RL (both need a
 custom loss computed client-side in `torch`), and checkpoint and resume.
+
+### Baseten Loops
+
+`BasetenAdapter(service=None, scope=None)` trains on
+[Baseten Loops](https://www.baseten.co/) through `baseten-loops`, which needs
+Python 3.12 or later. Loops takes no metadata on a run, so the run is named
+`introspection <training id>`, and `run.refs` carries Loops' session and run
+ids. `scope` is `"serverless"` (Baseten's shared capacity) or `"dedicated"`
+(the run's own deployment); `None` leaves it to `BASETEN_LOOPS_SCOPE`, else
+Baseten. Closing a run, or a sampler, deactivates it first, which stops its
+billing; the saved `bt://loops:<run>/sampler_weights/<name>` weights remain.
+The `baseten-loops[tinker]` extra is not used: it installs a `tinker` module
+that would shadow the real one.
+
+The recipe's target model is GLM-5.3-Flash: `base_model="zai-org/GLM-5.3-Flash"`,
+with the `zai-org/GLM-5.3-Flash` tokenizer. Baseten's own GLM-5.3-Flash
+renderers only add image parts; text renders with the standard GLM-5.3 chat
+template, so the chat-template render above applies.
+`ServiceClient().get_server_capabilities()` lists the models a workspace can
+train. Loops supports DPO and RL with built-in losses (`dpo`, `ppo`,
+`importance_sampling` and others), but this adapter maps only SFT so far.
 
 ## Layout
 
@@ -121,7 +144,7 @@ custom loss computed client-side in `torch`), and checkpoint and resume.
 | `introspection_transform.genai_span` | `GenAiSpan` and `GenAiSpanList`, the span a conversation read returns. |
 | `introspection_transform.genai` | The OTel GenAI message and part models. |
 | `introspection_transform.annotations` | `AnnotationState`, the annotation a span read can carry. |
-| `introspection_transform.trainer` | `train`, `sample` and the `TinkerAdapter` / `FireworksAdapter` behind the `tinker` / `fireworks` extras: LoRA SFT on `sft_row` rows, and sampling a base or trained model on them. |
+| `introspection_transform.trainer` | `train`, `sample` and the `TinkerAdapter` / `FireworksAdapter` / `BasetenAdapter` behind the `tinker` / `fireworks` / `baseten` extras: LoRA SFT on `sft_row` rows, and sampling a base or trained model on them. |
 | `introspection_transform.training` | `span_to_example`: one span as an `introspection.training/v1` example (OpenAI chat messages with `trainable` on each, `tools`, an optional `rejected` reply), and its `sft_row` and `dpo_pair` views, which the Fireworks and Tinker training toolchains read. |
 
 `introspection-sdk` re-exports each of these from its old module

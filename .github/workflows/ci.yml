@@ -296,7 +296,7 @@ jobs:
   atif:
     # packages/introspection-transform is its own distribution, with its own
     # lock, coverage floor and duplicate-code check (its pyproject.toml and
-    # .jscpd.json).
+    # .jscpd.json). It runs on 3.12, which the baseten extra needs.
     name: introspection-transform
     runs-on: ubuntu-latest
     defaults:
@@ -313,7 +313,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - uses: actions/setup-node@v7
         with:
