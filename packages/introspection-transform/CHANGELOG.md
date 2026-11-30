@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.6.0...introspection-transform-v0.7.0) (2026-11-30)
+
+
+### Features
+
+* **transform:** a training row as the chat span it came from ([#341](https://github.com/introspection-org/introspection-python-sdk/issues/341)) ([f1566d1](https://github.com/introspection-org/introspection-python-sdk/commit/f1566d18c5dda3b24a053d738a8ecbbcc4c3efac))
+* **transform:** add a Baseten Loops training adapter ([#342](https://github.com/introspection-org/introspection-python-sdk/issues/342)) ([c8355af](https://github.com/introspection-org/introspection-python-sdk/commit/c8355afa811fad4e14f5dfa6f1d596d6d6cacd87))
+
 ## [0.6.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.5.0...introspection-transform-v0.6.0) (2026-11-30)
 
 
