@@ -19,10 +19,11 @@ from introspection_transform.trainer.fireworks import (
     FireworksAdapter,
     PromotionError,
 )
-from introspection_transform.trainer.loop import TrainingRun, train
+from introspection_transform.trainer.loop import StepReport, TrainingRun, train
 from introspection_transform.trainer.render import (
     ChatTokenizer,
     RenderError,
+    chat_message,
     generation_stop_tokens,
     render_example,
 )
@@ -45,9 +46,11 @@ __all__ = [
     "RenderError",
     "RenderedExample",
     "SamplingAdapter",
+    "StepReport",
     "TinkerAdapter",
     "TrainingAdapter",
     "TrainingRun",
+    "chat_message",
     "generation_stop_tokens",
     "prompt_tokens",
     "render_example",

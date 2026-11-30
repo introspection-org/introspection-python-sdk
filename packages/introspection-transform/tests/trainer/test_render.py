@@ -7,6 +7,7 @@ import pytest
 from introspection_transform.trainer import (
     RenderedExample,
     RenderError,
+    chat_message,
     generation_stop_tokens,
     render_example,
 )
@@ -115,3 +116,34 @@ def test_a_template_that_rewrites_the_reply_on_the_next_turn_is_not_read_on() ->
             RewritingTurnTokenizer(reply_end="open"),
             [ROLES["user"]],
         )
+
+
+def test_content_parts_reach_the_template_as_text_and_reasoning() -> None:
+    message = {
+        "role": "assistant",
+        "trainable": True,
+        "content": [
+            {"type": "thinking", "thinking": "hm"},
+            {"type": "text", "text": "o"},
+            {"type": "text", "text": "k"},
+        ],
+    }
+    assert chat_message(message) == {
+        "role": "assistant",
+        "content": "ok",
+        "reasoning_content": "hm",
+    }
+    assert chat_message({"role": "user", "content": None}) == {
+        "role": "user",
+        "content": "",
+    }
+    tokenizer = FakeTokenizer()
+    parts = {"messages": [row("hi", "ok")["messages"][0], message]}
+    assert render_example(parts, tokenizer) == render_example(
+        row("hi", "ok"), tokenizer
+    )
+
+
+def test_text_parts_without_thinking_carry_no_reasoning() -> None:
+    parts = {"role": "user", "content": [{"type": "text", "text": "hi"}]}
+    assert chat_message(parts) == {"role": "user", "content": "hi"}

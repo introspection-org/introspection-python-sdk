@@ -29,6 +29,7 @@ from introspection_transform.trainer.extras import require
 __all__ = [
     "ChatTokenizer",
     "RenderError",
+    "chat_message",
     "generation_stop_tokens",
     "render_example",
 ]
@@ -50,6 +51,38 @@ class ChatTokenizer(Protocol):
         tokenize: bool = True,
         return_dict: bool = False,
     ) -> Any: ...
+
+
+def chat_message(message: Mapping[str, Any]) -> dict[str, Any]:
+    """A training message as a chat template reads it.
+
+    ``trainable`` is dropped. Content given as parts (``span_to_example``
+    writes a thinking part as ``{"type": "thinking"}``) becomes the text parts'
+    text, and the thinking parts' text becomes ``reasoning_content``, the key
+    chat templates read reasoning from.
+    """
+    rendered = {
+        key: value
+        for key, value in message.items()
+        if key not in ("trainable", "content")
+    }
+    content = message.get("content")
+    if isinstance(content, list):
+        rendered["content"] = "".join(
+            part.get("text", "")
+            for part in content
+            if part.get("type") == "text"
+        )
+        thinking = "".join(
+            part.get("thinking", "")
+            for part in content
+            if part.get("type") == "thinking"
+        )
+        if thinking:
+            rendered["reasoning_content"] = thinking
+    else:
+        rendered["content"] = content if content is not None else ""
+    return rendered
 
 
 def generation_stop_tokens(model: str) -> list[int]:
@@ -99,15 +132,17 @@ def render_example(
     row: Mapping[str, Any],
     tokenizer: ChatTokenizer,
     stop_tokens: Sequence[int] | None = None,
+    max_seq_len: int | None = None,
 ) -> RenderedExample:
     """``row``, an :func:`~introspection_transform.training.sft_row`, as tokens.
 
     ``stop_tokens``, when given, end the trained reply (see the module).
+    Messages go to the template as :func:`chat_message` makes them.
 
     Raises:
         RenderError: the row has no trainable message, has an untrained one
-            after it, the template does not extend the prompt, or no stop
-            token ends the reply.
+            after it, the template does not extend the prompt, no stop token
+            ends the reply, or it renders longer than ``max_seq_len``.
     """
     messages = row["messages"]
     flags = [bool(message.get("trainable")) for message in messages]
@@ -118,10 +153,7 @@ def render_example(
         raise RenderError(
             "an untrained message follows the first trainable one"
         )
-    plain = [
-        {key: value for key, value in message.items() if key != "trainable"}
-        for message in messages
-    ]
+    plain = [chat_message(message) for message in messages]
     tools = row.get("tools") or None
     prompt = _template(
         tokenizer, plain[:first], tools, add_generation_prompt=True
@@ -142,6 +174,11 @@ def render_example(
             if opened[: len(full)] == full:
                 following = opened[len(full) :]
         reply = _end_at_stop(reply, stops, following)
+    if max_seq_len is not None and len(prompt) + len(reply) > max_seq_len:
+        raise RenderError(
+            f"the row renders to {len(prompt) + len(reply)} tokens, "
+            f"over max_seq_len {max_seq_len}"
+        )
     return RenderedExample(
         tokens=prompt + reply,
         weights=[0.0] * len(prompt) + [1.0] * len(reply),
