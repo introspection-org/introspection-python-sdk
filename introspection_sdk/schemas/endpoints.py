@@ -21,11 +21,14 @@ class EndpointKind(StrEnum):
     - ``llm``: a model provider; counts toward a BYOK runtime's pool.
     - ``api``: a plain upstream HTTP API.
     - ``mcp``: an MCP server's binding (``metadata.mcp_server_id``).
+    - ``training``: a model-training provider's key; no runtime session
+      binds it.
     """
 
     LLM = "llm"
     API = "api"
     MCP = "mcp"
+    TRAINING = "training"
 
 
 class EndpointMetadata(BaseModel):
@@ -98,6 +101,10 @@ class Endpoint(BaseModel):
     authorized_application_id: UUID | None = None
     mcp_check: EndpointMcpCheck | None = None
     """The last MCP check, on a ``kind="mcp"`` endpoint that has had one."""
+    training_provider: str | None = None
+    """The training provider an endpoint on a provider's host trains on
+    (``fireworks`` or ``tinker``), derived from its host; ``None`` unless it
+    is a ``training`` or ``llm`` endpoint on such a host."""
     created_by_member_id: UUID
     created_at: datetime | None = None
     updated_at: datetime | None = None
