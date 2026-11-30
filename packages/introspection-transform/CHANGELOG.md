@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.3.0...introspection-transform-v0.4.0) (2026-11-30)
+
+
+### Features
+
+* **transform:** train for max_steps, report each step, render content parts ([#334](https://github.com/introspection-org/introspection-python-sdk/issues/334)) ([27f7ae0](https://github.com/introspection-org/introspection-python-sdk/commit/27f7ae002baf58c3bd5303d413735681dc874bc7))
+
 ## [0.3.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.2.0...introspection-transform-v0.3.0) (2026-11-30)
 
 
