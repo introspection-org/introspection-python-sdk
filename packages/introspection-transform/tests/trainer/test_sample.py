@@ -31,8 +31,14 @@ class FakeSampler:
     calls: list[tuple[Any, ...]] = field(default_factory=list)
 
     def open_sampler(
-        self, base_model: str, model: str | None, rank: int, training_id: str
+        self,
+        base_model: str,
+        model: str | None,
+        rank: int,
+        training_id: str,
+        tokenizer: Any,
     ) -> str:
+        assert hasattr(tokenizer, "apply_chat_template")
         self.calls.append(("open", base_model, model, rank, training_id))
         return "sampler"
 

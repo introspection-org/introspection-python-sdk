@@ -82,10 +82,15 @@ class TinkerAdapter:
         session.service.close("success" if ok else "errored").result()
 
     def open_sampler(
-        self, base_model: str, model: str | None, rank: int, training_id: str
+        self,
+        base_model: str,
+        model: str | None,
+        rank: int,
+        training_id: str,
+        tokenizer: Any = None,
     ) -> TinkerSampler:
         """A sampling client over ``model`` (a ``tinker://`` sampler path) or
-        over ``base_model``; ``rank`` is unused."""
+        over ``base_model``; ``rank`` and ``tokenizer`` are unused."""
         service = self.service(training_id)
         client = service.create_sampling_client(
             model_path=model, base_model=None if model else base_model

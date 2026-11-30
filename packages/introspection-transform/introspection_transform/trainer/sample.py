@@ -48,10 +48,17 @@ class SamplingAdapter(Protocol[Sampler]):
     """One provider's sampling calls, as :func:`sample` makes them."""
 
     def open_sampler(
-        self, base_model: str, model: str | None, rank: int, training_id: str
+        self,
+        base_model: str,
+        model: str | None,
+        rank: int,
+        training_id: str,
+        tokenizer: Any,
     ) -> Sampler:
         """A sampler over trained ``model`` on ``base_model``, or over
-        ``base_model`` itself when ``model`` is None."""
+        ``base_model`` itself when ``model`` is None. ``tokenizer`` is the
+        one prompts are rendered with, for a provider that needs it (Fireworks
+        turns stop token ids into stop strings with it)."""
         ...
 
     def sample(
@@ -132,7 +139,9 @@ def sample(
     session is closed either way.
     """
     prompts = [prompt_tokens(row, tokenizer) for row in rows]
-    sampler = adapter.open_sampler(base_model, model, lora_rank, training_id)
+    sampler = adapter.open_sampler(
+        base_model, model, lora_rank, training_id, tokenizer
+    )
     try:
         futures = [
             adapter.sample(sampler, prompt, max_tokens, stop_tokens)

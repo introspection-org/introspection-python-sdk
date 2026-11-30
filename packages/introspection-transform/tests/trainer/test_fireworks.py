@@ -259,10 +259,9 @@ def test_sampling_a_promoted_adapter_on_fireworks() -> None:
     load, save = service.client.calls
     assert load == ("load_adapter", "accounts/acme/models/router-1", None)
     assert save == ("save_weights_for_sampler", "sample", {})
-    assert service.calls[1] == (
-        "create_sampling_client",
-        {"model_path": "sampler://sample"},
-    )
+    model_path, tokenizer = service.calls[1][1].values()
+    assert model_path == "sampler://sample"
+    assert hasattr(tokenizer, "apply_chat_template")
     (call, closed) = service.sampler.calls
     assert isinstance(call["prompt"], sdk.ModelInput)
     assert call["sampling_params"] == sdk.SamplingParams(

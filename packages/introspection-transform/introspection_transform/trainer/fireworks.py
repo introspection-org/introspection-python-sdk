@@ -157,12 +157,18 @@ class FireworksAdapter:
             session.service.close()
 
     def open_sampler(
-        self, base_model: str, model: str | None, rank: int, training_id: str
+        self,
+        base_model: str,
+        model: str | None,
+        rank: int,
+        training_id: str,
+        tokenizer: Any = None,
     ) -> FireworksSampler:
         """A LoRA session on ``base_model`` with ``model`` (a promoted
         ``accounts/<a>/models/<m>``) loaded into it, or untrained for the base
         model, and a sampler over a snapshot of its weights. ``rank`` must be
-        the adapter's."""
+        the adapter's. The sampler needs ``tokenizer`` to send integer stop
+        tokens: Fireworks' completions API takes stop strings."""
         session = self.open(base_model, rank, training_id)
         try:
             if model:
@@ -170,7 +176,9 @@ class FireworksAdapter:
             path = (
                 session.client.save_weights_for_sampler("sample").result().path
             )
-            client = session.service.create_sampling_client(model_path=path)
+            client = session.service.create_sampling_client(
+                model_path=path, tokenizer=tokenizer
+            )
         except BaseException:
             self.close(session, False)
             raise
