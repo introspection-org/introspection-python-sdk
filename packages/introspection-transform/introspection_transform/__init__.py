@@ -1,6 +1,7 @@
-"""GenAI spans → an ATIF trajectory, an ATIF trajectory → run messages, and a span → a training example."""
+"""GenAI spans → an ATIF trajectory, an ATIF trajectory → run messages, a span → a training example, and back."""
 
 from introspection_transform.genai_span import GenAiSpan, GenAiSpanList
+from introspection_transform.importing import ImportedChat, example_to_chat
 from introspection_transform.messages import (
     AtifConversionError,
     atif_to_messages,
@@ -30,6 +31,7 @@ __all__ = [
     "AtifTrajectory",
     "GenAiSpan",
     "GenAiSpanList",
+    "ImportedChat",
     "TrainingConversionError",
     "TrainingExample",
     "TrainingMessage",
@@ -37,6 +39,7 @@ __all__ = [
     "TrainingSource",
     "atif_to_messages",
     "dpo_pair",
+    "example_to_chat",
     "sft_row",
     "span_to_example",
     "spans_to_atif",
