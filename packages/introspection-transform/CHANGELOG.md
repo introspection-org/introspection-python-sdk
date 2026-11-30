@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.5.0...introspection-transform-v0.6.0) (2026-11-30)
+
+
+### Features
+
+* **transform:** report the provider's ids on every training step ([#340](https://github.com/introspection-org/introspection-python-sdk/issues/340)) ([01e1c99](https://github.com/introspection-org/introspection-python-sdk/commit/01e1c99a4a4598e9a32797dd3dccc722d782b6df))
+
+
+### Bug Fixes
+
+* **transform:** compute the held-out loss from logprobs when forward reports none ([#338](https://github.com/introspection-org/introspection-python-sdk/issues/338)) ([cff33e6](https://github.com/introspection-org/introspection-python-sdk/commit/cff33e6625582db714109959b25960ef5561a357))
+
 ## [0.5.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.4.0...introspection-transform-v0.5.0) (2026-11-30)
 
 
