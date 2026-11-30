@@ -21,6 +21,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+baseten = [
+    "baseten-loops>=0.37.0; python_version >= '3.12'",
+    "transformers>=4.57.6",
+    "jinja2>=3.1",
+]
 fireworks = [
     "fireworks-ai[training-sdk]>=1.2.39",
     "transformers>=4.57.6",
@@ -61,14 +66,15 @@ optional_dependencies_dev_groups = ["test"]
 
 [tool.deptry.package_module_name_map]
 fireworks-ai = "fireworks"
+baseten-loops = "baseten"
 
 [tool.deptry.per_rule_ignores]
-# The trainer renders with the caller's tokenizer; both extras install
+# The trainer renders with the caller's tokenizer; each extra installs
 # transformers so `AutoTokenizer` is there to load one, and jinja2, which
 # `apply_chat_template` needs and transformers does not install.
-# tinker and fireworks-ai are imported by name when an adapter is built
-# (`trainer/extras.py`), which deptry cannot see.
-DEP002 = ["transformers", "jinja2", "tinker", "fireworks-ai"]
+# tinker, fireworks-ai and baseten-loops are imported by name when an adapter
+# is built (`trainer/extras.py`), which deptry cannot see.
+DEP002 = ["transformers", "jinja2", "tinker", "fireworks-ai", "baseten-loops"]
 
 [dependency-groups]
 dev = [

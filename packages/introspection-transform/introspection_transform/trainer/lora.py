@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from types import ModuleType
 from typing import Any
 
 from introspection_transform.trainer.adapter import RenderedExample
@@ -22,8 +21,12 @@ class Reply:
         return list(self._future.result().sequences[0].tokens)
 
 
-def datums(sdk_types: ModuleType, batch: list[RenderedExample]) -> list[Any]:
-    """``batch`` as the SDK's next-token ``Datum``: inputs, targets, weights."""
+def datums(sdk_types: Any, batch: list[RenderedExample]) -> list[Any]:
+    """``batch`` as the SDK's next-token ``Datum``: inputs, targets, weights.
+
+    ``sdk_types`` is the SDK's types module, or an object with its
+    ``Datum``, ``ModelInput`` and ``AdamParams``.
+    """
     return [
         sdk_types.Datum(
             model_input=sdk_types.ModelInput.from_ints(example.tokens[:-1]),
@@ -37,7 +40,7 @@ def datums(sdk_types: ModuleType, batch: list[RenderedExample]) -> list[Any]:
 
 
 def lora_step(
-    sdk_types: ModuleType,
+    sdk_types: Any,
     client: Any,
     batch: list[RenderedExample],
     learning_rate: float,
@@ -53,7 +56,7 @@ def lora_step(
 
 
 def lora_forward(
-    sdk_types: ModuleType, client: Any, batch: list[RenderedExample]
+    sdk_types: Any, client: Any, batch: list[RenderedExample]
 ) -> dict[str, float]:
     """``forward(..., "cross_entropy")``: the loss with no backward pass or step.
 
