@@ -174,9 +174,14 @@ def _held_out_loss(
     weighted = 0.0
     for first in range(0, len(held_out), batch_size):
         batch = held_out[first : first + batch_size]
-        total += float(adapter.evaluate(session, batch).get("loss:sum", 0.0))
+        metrics = adapter.evaluate(session, batch)
+        if "loss:sum" not in metrics:
+            raise ValueError("the adapter's forward pass reported no loss:sum")
+        total += float(metrics["loss:sum"])
         weighted += sum(sum(example.weights[1:]) for example in batch)
-    return total / max(weighted, 1.0)
+    if weighted == 0:
+        raise ValueError("the held-out rows have no weighted tokens to score")
+    return total / weighted
 
 
 def _batches(

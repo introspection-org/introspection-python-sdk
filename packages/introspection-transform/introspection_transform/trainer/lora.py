@@ -55,8 +55,40 @@ def lora_step(
 def lora_forward(
     sdk_types: ModuleType, client: Any, batch: list[RenderedExample]
 ) -> dict[str, float]:
-    """``forward(..., "cross_entropy")``: the loss with no backward pass or step."""
-    forward = client.forward(datums(sdk_types, batch), LOSS)
-    return {
-        key: float(value) for key, value in forward.result().metrics.items()
-    }
+    """``forward(..., "cross_entropy")``: the loss with no backward pass or step.
+
+    Tinker reports the summed loss as ``loss:sum``; Fireworks' forward pass
+    reports only each target token's log-probability, so ``loss:sum`` is
+    computed from those: minus their sum, each times its weight.
+
+    Raises:
+        ValueError: the provider reported neither.
+    """
+    forward = client.forward(datums(sdk_types, batch), LOSS).result()
+    metrics = {key: float(value) for key, value in forward.metrics.items()}
+    if "loss:sum" not in metrics:
+        outputs = forward.loss_fn_outputs or []
+        if len(outputs) != len(batch) or any(
+            "logprobs" not in o for o in outputs
+        ):
+            raise ValueError(
+                "the forward pass reported neither loss:sum nor each target "
+                "token's logprobs"
+            )
+        metrics["loss:sum"] = -sum(
+            logprob * weight
+            for output, example in zip(outputs, batch, strict=True)
+            for logprob, weight in zip(
+                _floats(output["logprobs"]), example.weights[1:], strict=True
+            )
+        )
+    return metrics
+
+
+def _floats(tensor: Any) -> list[float]:
+    """A provider's tensor (``TensorData``, an array or a list) as floats."""
+    if hasattr(tensor, "tolist"):
+        return [float(v) for v in tensor.tolist()]
+    if hasattr(tensor, "data"):
+        return [float(v) for v in tensor.data]
+    return [float(v) for v in tensor]

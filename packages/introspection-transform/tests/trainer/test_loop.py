@@ -6,6 +6,7 @@ import pytest
 
 from introspection_transform.trainer import (
     ProviderRefs,
+    RenderedExample,
     RenderError,
     StepReport,
     render_example,
@@ -204,3 +205,32 @@ def test_without_held_out_rows_nothing_is_evaluated() -> None:
     )
     assert run.eval_losses == [] and run.eval_examples == 0
     assert not [call for call in adapter.calls if call[0] == "evaluate"]
+
+
+class NoLossAdapter(FakeAdapter):
+    def evaluate(
+        self, session: str, batch: list[RenderedExample]
+    ) -> dict[str, float]:
+        return {"total_tokens:sum": 4.0}
+
+
+def test_a_forward_pass_without_a_loss_fails_rather_than_scoring_zero() -> (
+    None
+):
+    with pytest.raises(ValueError, match="reported no loss:sum"):
+        train(
+            ROWS,
+            NoLossAdapter(),
+            FakeTokenizer(),
+            base_model="base",
+            training_id=TRAINING_ID,
+            eval_rows=[row("x", "ok")],
+        )
+
+
+def test_held_out_rows_with_no_weighted_tokens_are_refused() -> None:
+    from introspection_transform.trainer.loop import _held_out_loss
+
+    unweighted = RenderedExample(tokens=[1, 2], weights=[0.0, 0.0])
+    with pytest.raises(ValueError, match="no weighted tokens"):
+        _held_out_loss(FakeAdapter(), "session", [unweighted], batch_size=4)
