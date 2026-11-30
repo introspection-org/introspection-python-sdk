@@ -7,11 +7,17 @@ Tinker's SDK returns (futures of a training client, of a response with
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 import tinker
 
-from introspection_transform.trainer import METADATA_KEY, TinkerAdapter, train
+from introspection_transform.trainer import (
+    METADATA_KEY,
+    TinkerAdapter,
+    sample,
+    train,
+)
 
 from .fakes import (
     TRAINING_ID,
@@ -37,6 +43,35 @@ class FakeTinkerService:
     def close(self, status: str) -> Future:
         self.calls.append(("close", status))
         return Future(None)
+
+    def create_sampling_client(self, **kwargs: Any) -> Future:
+        self.calls.append(("create_sampling_client", kwargs))
+        return Future(self.sampler)
+
+    @property
+    def sampler(self) -> FakeTinkerSampler:
+        if not hasattr(self, "_sampler"):
+            self._sampler = FakeTinkerSampler()
+        return self._sampler
+
+
+@dataclass
+class Sequence:
+    tokens: list[int]
+
+
+@dataclass
+class Sampled:
+    sequences: list[Sequence]
+
+
+class FakeTinkerSampler:
+    def __init__(self) -> None:
+        self.calls: list[dict[str, Any]] = []
+
+    def sample(self, **kwargs: Any) -> Future:
+        self.calls.append(kwargs)
+        return Future(Sampled([Sequence([ord("o"), ord("k"), 0])]))
 
 
 def test_a_run_on_tinker() -> None:
@@ -90,3 +125,41 @@ def test_without_a_service_one_is_built_tagged_with_the_training_id() -> None:
     assert service._user_metadata == METADATA
     assert service._display_name == f"introspection {TRAINING_ID}"
     assert TinkerAdapter(FakeTinkerService()).service(TRAINING_ID) is not None
+
+
+def test_sampling_a_trained_checkpoint_on_tinker() -> None:
+    service = FakeTinkerService()
+    path = "tinker://run/sampler_weights/final"
+    (prediction,) = sample(
+        [row("hi", "ok")],
+        TinkerAdapter(service),
+        FakeTokenizer(),
+        base_model="Qwen/Qwen3-8B",
+        model=path,
+        training_id=TRAINING_ID,
+        stop_tokens=[0],
+        max_tokens=32,
+    )
+    assert service.calls == [
+        ("create_sampling_client", {"model_path": path, "base_model": None}),
+        ("close", "success"),
+    ]
+    (call,) = service.sampler.calls
+    assert isinstance(call["prompt"], tinker.types.ModelInput)
+    assert call["sampling_params"] == tinker.types.SamplingParams(
+        max_tokens=32, temperature=0.0, stop=[0]
+    )
+    assert call["num_samples"] == 1
+    assert (prediction.text, prediction.clean) == ("ok", True)
+
+
+def test_sampling_the_base_model_on_tinker() -> None:
+    service = FakeTinkerService()
+    adapter = TinkerAdapter(service)
+    adapter.close_sampler(
+        adapter.open_sampler("Qwen/Qwen3-8B", None, 8, TRAINING_ID)
+    )
+    assert service.calls[0] == (
+        "create_sampling_client",
+        {"model_path": None, "base_model": "Qwen/Qwen3-8B"},
+    )

@@ -18,16 +18,34 @@ END = 0
 TRAINING_ID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
 
 
+NEWLINE = 10
+
+
 class FakeTokenizer:
     """Renders each message as its role id, its characters, then ``END``.
 
     ``rewrites`` makes the generation prompt differ from the start of the
-    full rendering, as a template that drops past thinking does.
+    full rendering, as a template that drops past thinking does. ``reply_end``
+    shapes how an assistant message ends: ``"end"`` (``END``), ``"newline"``
+    (``END`` then a newline, as Qwen's template) or ``"open"`` (nothing: the
+    next turn's role id ends it, as GLM's template).
     """
 
-    def __init__(self, *, rewrites: bool = False) -> None:
+    def __init__(
+        self, *, rewrites: bool = False, reply_end: str = "end"
+    ) -> None:
         self.rewrites = rewrites
+        self.reply_end = reply_end
         self.calls: list[dict[str, Any]] = []
+
+    def decode(
+        self, tokens: list[int], skip_special_tokens: bool = False
+    ) -> str:
+        return "".join(
+            chr(token)
+            for token in tokens
+            if token >= 32 or not skip_special_tokens
+        )
 
     def apply_chat_template(
         self,
@@ -51,7 +69,10 @@ class FakeTokenizer:
         for message in conversation:
             tokens.append(ROLES[message["role"]])
             tokens.extend(ord(char) for char in str(message["content"]))
-            tokens.append(END)
+            if message["role"] != "assistant" or self.reply_end == "end":
+                tokens.append(END)
+            elif self.reply_end == "newline":
+                tokens.extend([END, NEWLINE])
         if add_generation_prompt:
             tokens.append(ROLES["assistant"])
             if self.rewrites:

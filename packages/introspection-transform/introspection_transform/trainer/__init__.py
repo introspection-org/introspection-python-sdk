@@ -3,8 +3,10 @@
 :func:`train` renders each :func:`~introspection_transform.training.sft_row`
 with the base model's chat template and drives one :class:`TrainingAdapter`:
 :class:`FireworksAdapter` behind the ``fireworks`` extra or
-:class:`TinkerAdapter` behind the ``tinker`` extra. Importing this package
-needs neither; an adapter imports its SDK when it is built.
+:class:`TinkerAdapter` behind the ``tinker`` extra. :func:`sample` samples a
+base or trained model on the same rows through the same adapters, with no
+deployment. Importing this package needs neither extra; an adapter imports
+its SDK when it is built.
 """
 
 from introspection_transform.trainer.adapter import (
@@ -13,12 +15,23 @@ from introspection_transform.trainer.adapter import (
     TrainingAdapter,
 )
 from introspection_transform.trainer.extras import ProviderExtraMissing
-from introspection_transform.trainer.fireworks import FireworksAdapter
+from introspection_transform.trainer.fireworks import (
+    FireworksAdapter,
+    PromotionError,
+)
 from introspection_transform.trainer.loop import TrainingRun, train
 from introspection_transform.trainer.render import (
     ChatTokenizer,
     RenderError,
+    generation_stop_tokens,
     render_example,
+)
+from introspection_transform.trainer.sample import (
+    Prediction,
+    SamplingAdapter,
+    prompt_tokens,
+    reply_text,
+    sample,
 )
 from introspection_transform.trainer.tinker import TinkerAdapter
 
@@ -26,12 +39,19 @@ __all__ = [
     "METADATA_KEY",
     "ChatTokenizer",
     "FireworksAdapter",
+    "Prediction",
+    "PromotionError",
     "ProviderExtraMissing",
     "RenderError",
     "RenderedExample",
+    "SamplingAdapter",
     "TinkerAdapter",
     "TrainingAdapter",
     "TrainingRun",
+    "generation_stop_tokens",
+    "prompt_tokens",
     "render_example",
+    "reply_text",
+    "sample",
     "train",
 ]

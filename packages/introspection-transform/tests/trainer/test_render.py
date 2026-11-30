@@ -7,6 +7,7 @@ import pytest
 from introspection_transform.trainer import (
     RenderedExample,
     RenderError,
+    generation_stop_tokens,
     render_example,
 )
 
@@ -58,3 +59,59 @@ def test_rendered_tokens_and_weights_align() -> None:
         RenderedExample(tokens=[1, 2], weights=[0.0])
     with pytest.raises(ValueError, match="at least two tokens"):
         RenderedExample(tokens=[1], weights=[1.0])
+
+
+def test_stop_tokens_leave_a_reply_that_ends_at_one_unchanged() -> None:
+    plain = render_example(row("hi", "ok"), FakeTokenizer())
+    assert render_example(row("hi", "ok"), FakeTokenizer(), [END]) == plain
+
+
+def test_a_reply_ends_at_its_first_stop_token() -> None:
+    # Qwen's template writes a newline after <|im_end|>: trained, never sampled.
+    rendered = render_example(
+        row("hi", "ok"), FakeTokenizer(reply_end="newline"), [END]
+    )
+    assert rendered.tokens[-3:] == [ord("o"), ord("k"), END]
+    assert rendered.weights[-3:] == [1.0, 1.0, 1.0]
+
+
+def test_a_reply_without_a_stop_token_ends_where_the_next_turn_opens() -> None:
+    # GLM's template ends the reply with nothing; the next turn's <|user|> stops it.
+    rendered = render_example(
+        row("hi", "ok"), FakeTokenizer(reply_end="open"), [ROLES["user"]]
+    )
+    assert rendered.tokens[-3:] == [ord("o"), ord("k"), ROLES["user"]]
+    assert rendered.weights[-3:] == [1.0, 1.0, 1.0]
+
+
+def test_a_reply_no_stop_token_ends_is_refused() -> None:
+    with pytest.raises(RenderError, match="no stop token ends the reply"):
+        render_example(row("hi", "ok"), FakeTokenizer(reply_end="open"), [77])
+
+
+def test_generation_stop_tokens_reads_the_generation_config(tmp_path) -> None:
+    (tmp_path / "generation_config.json").write_text(
+        '{"eos_token_id": [7, 9]}'
+    )
+    assert generation_stop_tokens(str(tmp_path)) == [7, 9]
+    (tmp_path / "generation_config.json").write_text('{"eos_token_id": 7}')
+    assert generation_stop_tokens(str(tmp_path)) == [7]
+
+
+class RewritingTurnTokenizer(FakeTokenizer):
+    """Opening another turn rewrites the reply, as some templates do."""
+
+    def apply_chat_template(self, conversation, **kwargs):  # type: ignore[override]
+        tokens = super().apply_chat_template(conversation, **kwargs)
+        return [55, *tokens] if len(conversation) > 2 else tokens
+
+
+def test_a_template_that_rewrites_the_reply_on_the_next_turn_is_not_read_on() -> (
+    None
+):
+    with pytest.raises(RenderError, match="no stop token ends the reply"):
+        render_example(
+            row("hi", "ok"),
+            RewritingTurnTokenizer(reply_end="open"),
+            [ROLES["user"]],
+        )

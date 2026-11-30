@@ -7,9 +7,19 @@ from typing import Any
 
 from introspection_transform.trainer.adapter import RenderedExample
 
-__all__ = ["LOSS", "datums", "lora_step"]
+__all__ = ["LOSS", "Reply", "datums", "lora_step"]
 
 LOSS = "cross_entropy"
+
+
+class Reply:
+    """A submitted sample: ``result()`` is the reply's token ids."""
+
+    def __init__(self, future: Any) -> None:
+        self._future = future
+
+    def result(self) -> list[int]:
+        return list(self._future.result().sequences[0].tokens)
 
 
 def datums(sdk_types: ModuleType, batch: list[RenderedExample]) -> list[Any]:
