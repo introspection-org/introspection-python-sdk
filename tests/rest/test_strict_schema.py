@@ -14,8 +14,10 @@ from introspection_sdk import IntrospectionAPIError, SchemaDriftError
 from introspection_sdk._strict_schema import STRICT_SCHEMA_ENV, unmodelled
 from introspection_sdk.resources.api_keys import ApiKeys
 from introspection_sdk.resources.connectors import Connectors
+from introspection_sdk.resources.endpoints import Endpoints
 from introspection_sdk.resources.recipes import AsyncRecipes, Recipes
 from introspection_sdk.runner_resources import Conversations
+from introspection_sdk.schemas.endpoints import EndpointKind
 from introspection_sdk.schemas.genai_span import GenAiSpanList
 
 from .conftest import (
@@ -25,6 +27,7 @@ from .conftest import (
     recipe_payload,
     to_jsonable,
 )
+from .test_endpoints import endpoint
 from .test_project_admin import api_key_payload
 
 
@@ -205,6 +208,33 @@ def test_strict_models_the_loaded_messages_of_a_run(fake_api: FakeAPI):
     assert span.attributes.introspection is not None
     assert span.attributes.introspection.history is not None
     assert span.attributes.introspection.history.loaded_messages == 3
+
+
+@pytest.mark.usefixtures("strict")
+def test_strict_models_an_endpoints_training_provider(fake_api: FakeAPI):
+    trains = endpoint(
+        kind="training",
+        host="api.fireworks.ai",
+        base_url=None,
+        metadata={},
+        training_provider="fireworks",
+    )
+    fake_api.add(
+        "GET",
+        "/v1/endpoints",
+        json_body={
+            "records": [trains, endpoint(training_provider=None)],
+            "count": 2,
+            "next": None,
+        },
+    )
+
+    found = Endpoints(fake_api.client()).list(project=PROJECT_ID).page()
+
+    training, mcp = found.records
+    assert training.kind == EndpointKind.TRAINING
+    assert training.training_provider == "fireworks"
+    assert mcp.training_provider is None
 
 
 @pytest.mark.usefixtures("strict")
