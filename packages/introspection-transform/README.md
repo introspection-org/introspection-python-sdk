@@ -50,7 +50,7 @@ run = train(
     TinkerAdapter(),  # or FireworksAdapter(); the SDK reads TINKER_API_KEY / FIREWORKS_API_KEY
     AutoTokenizer.from_pretrained("Qwen/Qwen3-8B"),
     base_model="Qwen/Qwen3-8B",  # Fireworks: accounts/fireworks/models/qwen3-8b
-    training_id=training_id,     # stamped on provider objects as introspection_training_id
+    training_id=training_id,  # stamped on provider objects as introspection_training_id
     lora_rank=8,
     epochs=1,
     batch_size=16,
