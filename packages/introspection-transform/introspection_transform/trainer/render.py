@@ -1,12 +1,11 @@
 """An SFT row as weighted tokens, rendered with the base model's chat template.
 
-The prompt is every message before the first trainable one, rendered with the
-generation prompt; the full row is rendered without it. Only the tokens the
-full rendering adds after the prompt are trained on, so every message after
-the first trainable one must be trainable too. A template that does not
-reproduce the prompt as the start of the full rendering (one that rewrites
-earlier turns, such as dropping past thinking) is refused rather than
-mis-weighted.
+Each trainable assistant message is trained on the tokens the template adds for
+it after its generation prompt; everything before, its generation prompt
+included, is untrained, so a row may interleave trained replies with untrained
+turns. A template that does not reproduce what came before as the start of a
+later rendering (one that rewrites earlier turns, such as dropping past
+thinking) is refused rather than mis-weighted.
 
 With ``stop_tokens`` (the ids sampling stops on: the model's generation
 ``eos_token_id`` list, see :func:`generation_stop_tokens`), the trained reply
@@ -128,6 +127,20 @@ def _end_at_stop(
     )
 
 
+def _extend(
+    tokens: list[int], weights: list[float], rendered: list[int], weight: float
+) -> None:
+    """Appends what ``rendered`` adds after ``tokens``, which it must start with."""
+    if rendered[: len(tokens)] != tokens:
+        raise RenderError(
+            "the chat template renders an earlier message differently "
+            "inside a later one"
+        )
+    added = rendered[len(tokens) :]
+    tokens.extend(added)
+    weights.extend([weight] * len(added))
+
+
 def render_example(
     row: Mapping[str, Any],
     tokenizer: ChatTokenizer,
@@ -139,47 +152,62 @@ def render_example(
     ``stop_tokens``, when given, end the trained reply (see the module).
     Messages go to the template as :func:`chat_message` makes them.
 
+    Each trainable assistant message is trained after its own generation
+    prompt, so a row may interleave trained replies with untrained turns;
+    messages after the last trainable one are left out.
+
     Raises:
-        RenderError: the row has no trainable message, has an untrained one
-            after it, the template does not extend the prompt, no stop token
-            ends the reply, or it renders longer than ``max_seq_len``.
+        RenderError: the row has no trainable message, the template does not
+            extend a prompt with its reply or re-renders an earlier message
+            differently, no stop token ends a reply, or the row renders
+            longer than ``max_seq_len``.
     """
     messages = row["messages"]
     flags = [bool(message.get("trainable")) for message in messages]
     if True not in flags:
         raise RenderError("the row has no trainable message")
-    first = flags.index(True)
-    if not all(flags[first:]):
-        raise RenderError(
-            "an untrained message follows the first trainable one"
-        )
-    plain = [chat_message(message) for message in messages]
+    last = len(flags) - 1 - flags[::-1].index(True)
+    plain = [chat_message(message) for message in messages[: last + 1]]
     tools = row.get("tools") or None
-    prompt = _template(
-        tokenizer, plain[:first], tools, add_generation_prompt=True
-    )
-    full = _template(tokenizer, plain, tools)
-    if len(full) <= len(prompt) or full[: len(prompt)] != prompt:
-        raise RenderError(
-            "the chat template does not extend the prompt with the reply"
-        )
-    reply = full[len(prompt) :]
-    if stop_tokens:
-        stops = set(stop_tokens)
-        following: list[int] = []
-        if not stops.intersection(reply):
-            opened = _template(
-                tokenizer, [*plain, {"role": "user", "content": ""}], tools
+    stops = set(stop_tokens or ())
+    tokens: list[int] = []
+    weights: list[float] = []
+    for index, message in enumerate(plain):
+        if flags[index] and message.get("role") == "assistant":
+            # Each trained reply follows its own generation prompt, untrained.
+            prompt = _template(
+                tokenizer, plain[:index], tools, add_generation_prompt=True
             )
-            if opened[: len(full)] == full:
-                following = opened[len(full) :]
-        reply = _end_at_stop(reply, stops, following)
-    if max_seq_len is not None and len(prompt) + len(reply) > max_seq_len:
+            _extend(tokens, weights, prompt, 0.0)
+            full = _template(tokenizer, plain[: index + 1], tools)
+            if len(full) <= len(tokens) or full[: len(tokens)] != tokens:
+                raise RenderError(
+                    "the chat template does not extend the prompt with the reply"
+                )
+            reply = full[len(tokens) :]
+            if stops:
+                following: list[int] = []
+                if not stops.intersection(reply):
+                    opened = _template(
+                        tokenizer,
+                        [*plain[: index + 1], {"role": "user", "content": ""}],
+                        tools,
+                    )
+                    if opened[: len(full)] == full:
+                        following = opened[len(full) :]
+                reply = _end_at_stop(reply, stops, following)
+            tokens.extend(reply)
+            weights.extend([1.0] * len(reply))
+        elif flags[index]:
+            # A trainable message that is not a reply (a tool result) is
+            # trained as the template renders it. Untrained messages need no
+            # rendering of their own: the next reply's generation prompt
+            # covers them.
+            rendered = _template(tokenizer, plain[: index + 1], tools)
+            _extend(tokens, weights, rendered, 1.0)
+    if max_seq_len is not None and len(tokens) > max_seq_len:
         raise RenderError(
-            f"the row renders to {len(prompt) + len(reply)} tokens, "
+            f"the row renders to {len(tokens)} tokens, "
             f"over max_seq_len {max_seq_len}"
         )
-    return RenderedExample(
-        tokens=prompt + reply,
-        weights=[0.0] * len(prompt) + [1.0] * len(reply),
-    )
+    return RenderedExample(tokens=tokens, weights=weights)
