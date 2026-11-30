@@ -24,9 +24,12 @@ dependencies = [
 fireworks = [
     "fireworks-ai[training-sdk]>=1.2.39",
     "transformers>=4.57.6",
+    "jinja2>=3.1",
 ]
 tinker = [
     "tinker>=0.40.1",
+    "transformers>=4.57.6",
+    "jinja2>=3.1",
 ]
 test = [
     "jsonschema>=4.23.0",
@@ -60,12 +63,12 @@ optional_dependencies_dev_groups = ["test"]
 fireworks-ai = "fireworks"
 
 [tool.deptry.per_rule_ignores]
-# The trainer renders with the caller's tokenizer; the fireworks extra
-# installs transformers so `AutoTokenizer` is there to load one (tinker
-# already depends on it).
+# The trainer renders with the caller's tokenizer; both extras install
+# transformers so `AutoTokenizer` is there to load one, and jinja2, which
+# `apply_chat_template` needs and transformers does not install.
 # tinker and fireworks-ai are imported by name when an adapter is built
 # (`trainer/extras.py`), which deptry cannot see.
-DEP002 = ["transformers", "tinker", "fireworks-ai"]
+DEP002 = ["transformers", "jinja2", "tinker", "fireworks-ai"]
 
 [dependency-groups]
 dev = [
