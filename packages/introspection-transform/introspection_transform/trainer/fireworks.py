@@ -16,23 +16,19 @@ sampler path, which is usable only until :meth:`FireworksAdapter.close`.
 from __future__ import annotations
 
 import os
-from collections.abc import Sequence
-from dataclasses import dataclass
 from typing import Any
 
-from introspection_transform.trainer.adapter import (
-    METADATA_KEY,
-    ProviderRefs,
-    RenderedExample,
-)
+from introspection_transform.trainer.adapter import METADATA_KEY, ProviderRefs
 from introspection_transform.trainer.extras import require
-from introspection_transform.trainer.lora import Reply, lora_forward, lora_step
+from introspection_transform.trainer.lora import (
+    LoraAdapter,
+    LoraSampler,
+    LoraSession,
+)
 
 __all__ = [
     "SERVERLESS_URL",
     "FireworksAdapter",
-    "FireworksSampler",
-    "FireworksSession",
     "PromotionError",
 ]
 
@@ -44,24 +40,10 @@ class PromotionError(RuntimeError):
     """The saved weights could not be promoted to a model."""
 
 
-@dataclass
-class FireworksSession:
-    service: Any
-    client: Any
-    base_model: str
-    checkpoint: str | None = None
-
-
-@dataclass(frozen=True)
-class FireworksSampler:
-    session: FireworksSession
-    client: Any
-
-
-class FireworksAdapter:
+class FireworksAdapter(LoraAdapter):
     """Trains a LoRA adapter on Fireworks serverless training.
 
-    ``service`` is a ``FiretitanServiceClient``; without one, :meth:`open`
+    ``service`` is a ``FiretitanServiceClient``; without one, each session
     builds one on ``base_url``. ``output_model_id`` (1-63 lowercase letters,
     digits or hyphens) promotes the final weights to a model; ``platform``
     is the ``FireworksClient`` that promotes them, built from
@@ -77,22 +59,13 @@ class FireworksAdapter:
         platform: Any = None,
     ) -> None:
         self._sdk = require("fireworks.training.sdk", "fireworks")
+        super().__init__(self._sdk)
         self._service = service
         self._base_url = base_url
         self._output_model_id = output_model_id
         self._platform = platform
 
-    def open(
-        self, base_model: str, rank: int, training_id: str
-    ) -> FireworksSession:
-        metadata = {METADATA_KEY: training_id}
-        service = self.service(training_id)
-        client = service.create_lora_training_client(
-            base_model=base_model, rank=rank, user_metadata=metadata
-        )
-        return FireworksSession(service, client, base_model)
-
-    def service(self, training_id: str) -> Any:
+    def service(self, training_id: str | None = None) -> Any:
         """The injected service, or a new one tagged with ``training_id``.
 
         Building one connects to Fireworks.
@@ -102,20 +75,16 @@ class FireworksAdapter:
             user_metadata={METADATA_KEY: training_id},
         )
 
-    def step(
-        self,
-        session: FireworksSession,
-        batch: list[RenderedExample],
-        learning_rate: float,
-    ) -> dict[str, float]:
-        return lora_step(self._sdk, session.client, batch, learning_rate)
+    def training_client(
+        self, service: Any, base_model: str, rank: int, training_id: str
+    ) -> Any:
+        return service.create_lora_training_client(
+            base_model=base_model,
+            rank=rank,
+            user_metadata={METADATA_KEY: training_id},
+        )
 
-    def evaluate(
-        self, session: FireworksSession, batch: list[RenderedExample]
-    ) -> dict[str, float]:
-        return lora_forward(self._sdk, session.client, batch)
-
-    def refs(self, session: FireworksSession) -> ProviderRefs:
+    def refs(self, session: LoraSession) -> ProviderRefs:
         """The training session's name, the run's ``run-<hex>`` id and the saved sampler weights."""
         return ProviderRefs(
             session=getattr(session.service, "training_session_name", None),
@@ -123,7 +92,7 @@ class FireworksAdapter:
             checkpoint=session.checkpoint,
         )
 
-    def save(self, session: FireworksSession, name: str) -> str:
+    def save(self, session: LoraSession, name: str) -> str:
         """Saves the weights for sampling; with ``output_model_id``, promotes
         them and returns the model's name.
 
@@ -131,8 +100,7 @@ class FireworksAdapter:
             PromotionError: the session lists no promotable checkpoint named
                 ``name``.
         """
-        path = session.client.save_weights_for_sampler(name).result().path
-        session.checkpoint = path
+        path = super().save(session, name)
         if not self._output_model_id:
             return path
         platform = self._platform or self._sdk.FireworksClient(
@@ -166,61 +134,47 @@ class FireworksAdapter:
             f"accounts/{account}/models/{self._output_model_id}"
         )
 
-    def close(self, session: FireworksSession, ok: bool) -> None:
-        try:
-            session.service.delete_training_session()
-        finally:
-            session.service.close()
+    def close(self, session: LoraSession, ok: bool) -> None:
+        self.end(session.service)
 
-    def open_sampler(
+    def end(self, service: Any) -> None:
+        """Deletes the service's training session, freeing its slot, then closes it."""
+        try:
+            service.delete_training_session()
+        finally:
+            service.close()
+
+    def sampling_client(
         self,
+        service: Any,
         base_model: str,
         model: str | None,
         rank: int,
         training_id: str,
+        *,
         tokenizer: Any = None,
-    ) -> FireworksSampler:
+    ) -> Any:
         """A LoRA session on ``base_model`` with ``model`` (a promoted
         ``accounts/<a>/models/<m>``) loaded into it, or untrained for the base
         model, and a sampler over a snapshot of its weights. ``rank`` must be
         the adapter's. The sampler needs ``tokenizer`` to send integer stop
         tokens: Fireworks' completions API takes stop strings."""
-        session = self.open(base_model, rank, training_id)
         try:
-            if model:
-                session.client.load_adapter(model).result()
-            path = (
-                session.client.save_weights_for_sampler("sample").result().path
+            client = self.training_client(
+                service, base_model, rank, training_id
             )
-            client = session.service.create_sampling_client(
+            if model:
+                client.load_adapter(model).result()
+            path = client.save_weights_for_sampler("sample").result().path
+            return service.create_sampling_client(
                 model_path=path, tokenizer=tokenizer
             )
         except BaseException:
-            self.close(session, False)
+            self.end(service)
             raise
-        return FireworksSampler(session, client)
 
-    def sample(
-        self,
-        sampler: FireworksSampler,
-        prompt: list[int],
-        max_tokens: int,
-        stop_tokens: Sequence[int],
-    ) -> Reply:
-        return Reply(
-            sampler.client.sample(
-                prompt=self._sdk.ModelInput.from_ints(prompt),
-                num_samples=1,
-                sampling_params=self._sdk.SamplingParams(
-                    max_tokens=max_tokens,
-                    temperature=0.0,
-                    stop=list(stop_tokens),
-                ),
-            )
-        )
-
-    def close_sampler(self, sampler: FireworksSampler) -> None:
+    def close_sampler(self, sampler: LoraSampler) -> None:
         try:
             getattr(sampler.client, "close", lambda: None)()
         finally:
-            self.close(sampler.session, True)
+            self.end(sampler.service)

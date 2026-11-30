@@ -99,7 +99,10 @@ saves the weights for sampling and closes the session (deleting it on
 Fireworks). A Fireworks session's checkpoints are unreachable once it is
 deleted, so with `output_model_id` the adapter promotes the final weights to a
 model first, and the run returns that model. `TrainingAdapter` is the protocol
-each provider implements.
+each provider implements. The three SDKs are shaped like Tinker's, so each
+adapter is a `LoraAdapter`: the base sends the batches, saves the weights and
+samples, and a provider overrides only where its SDK differs, such as how a run
+starts and is tagged, which ids it reports, and how it closes.
 
 `sample` samples a base or trained model on the same rows, with no deployment,
 through `SamplingAdapter`, which every adapter also implements: Tinker samples a

@@ -1,12 +1,29 @@
-"""The training step both SDKs share: the same ``Datum``, loss and optimizer call."""
+"""What the Tinker-shaped SDKs share: the ``Datum``, the loss and optimizer
+calls, and :class:`LoraAdapter`, which each provider's adapter overrides only
+where its SDK differs."""
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
-from introspection_transform.trainer.adapter import RenderedExample
+from introspection_transform.trainer.adapter import (
+    ProviderRefs,
+    RenderedExample,
+)
 
-__all__ = ["LOSS", "Reply", "datums", "lora_forward", "lora_step"]
+__all__ = [
+    "LOSS",
+    "LoraAdapter",
+    "LoraSampler",
+    "LoraSession",
+    "Reply",
+    "datums",
+    "lora_forward",
+    "lora_step",
+]
 
 LOSS = "cross_entropy"
 
@@ -95,3 +112,138 @@ def _floats(tensor: Any) -> list[float]:
     if hasattr(tensor, "data"):
         return [float(v) for v in tensor.data]
     return [float(v) for v in tensor]
+
+
+@dataclass
+class LoraSession:
+    """One training run: the SDK's service and training client."""
+
+    service: Any
+    client: Any
+    base_model: str
+    training_id: str
+    checkpoint: str | None = None
+
+
+@dataclass(frozen=True)
+class LoraSampler:
+    """A sampling client and the service it came from."""
+
+    client: Any
+    service: Any
+
+
+class LoraAdapter(ABC):
+    """A :class:`~introspection_transform.trainer.adapter.TrainingAdapter`
+    and sampling adapter for an SDK shaped like Tinker's.
+
+    ``types`` is the SDK's module of ``Datum``, ``ModelInput``,
+    ``AdamParams`` and ``SamplingParams``, or an object with them.
+    """
+
+    def __init__(self, types: Any) -> None:
+        self.types = types
+
+    @abstractmethod
+    def service(self, training_id: str | None = None) -> Any:
+        """The SDK's service client, tagged with ``training_id`` where it takes one."""
+
+    @abstractmethod
+    def training_client(
+        self, service: Any, base_model: str, rank: int, training_id: str
+    ) -> Any:
+        """A ready LoRA training client on ``base_model``."""
+
+    @abstractmethod
+    def refs(self, session: LoraSession) -> ProviderRefs:
+        """The session's provider ids, and its saved checkpoint once saved."""
+
+    @abstractmethod
+    def close(self, session: LoraSession, ok: bool) -> None:
+        """Ends the session, as succeeded or failed."""
+
+    @abstractmethod
+    def sampling_client(
+        self,
+        service: Any,
+        base_model: str,
+        model: str | None,
+        rank: int,
+        training_id: str,
+        *,
+        tokenizer: Any = None,
+    ) -> Any:
+        """A ready sampling client over ``model``, or ``base_model`` when none."""
+
+    @abstractmethod
+    def close_sampler(self, sampler: LoraSampler) -> None:
+        """Ends the sampler and whatever it holds open."""
+
+    def open(
+        self, base_model: str, rank: int, training_id: str
+    ) -> LoraSession:
+        service = self.service(training_id)
+        client = self.training_client(service, base_model, rank, training_id)
+        return LoraSession(service, client, base_model, training_id)
+
+    def step(
+        self,
+        session: LoraSession,
+        batch: list[RenderedExample],
+        learning_rate: float,
+    ) -> dict[str, float]:
+        return lora_step(self.types, session.client, batch, learning_rate)
+
+    def evaluate(
+        self, session: LoraSession, batch: list[RenderedExample]
+    ) -> dict[str, float]:
+        return lora_forward(self.types, session.client, batch)
+
+    def save_weights(self, session: LoraSession, name: str) -> Any:
+        """The SDK's future of the saved sampler weights."""
+        return session.client.save_weights_for_sampler(name)
+
+    def save(self, session: LoraSession, name: str) -> str:
+        """Saves the weights for sampling; returns their path."""
+        session.checkpoint = self.save_weights(session, name).result().path
+        return session.checkpoint
+
+    def open_sampler(
+        self,
+        base_model: str,
+        model: str | None,
+        rank: int,
+        training_id: str,
+        tokenizer: Any = None,
+    ) -> LoraSampler:
+        service = self.service(training_id)
+        client = self.sampling_client(
+            service, base_model, model, rank, training_id, tokenizer=tokenizer
+        )
+        return LoraSampler(client, service)
+
+    def sampled(self, submitted: Any) -> Any:
+        """What ``sample`` returned, as a future of the response."""
+        return submitted
+
+    def sample(
+        self,
+        sampler: LoraSampler,
+        prompt: list[int],
+        max_tokens: int,
+        stop_tokens: Sequence[int],
+    ) -> Reply:
+        """One greedy sample of ``prompt``."""
+        return Reply(
+            self.sampled(
+                sampler.client.sample(
+                    prompt=self.types.ModelInput.from_ints(prompt),
+                    num_samples=1,
+                    sampling_params=self.types.SamplingParams(
+                        max_tokens=max_tokens,
+                        temperature=0.0,
+                        stop=list(stop_tokens),
+                    ),
+                )
+            )
+        )
