@@ -260,6 +260,86 @@ def test_a_rejected_reply_is_kept_beside_the_chat() -> None:
             },
             "needs its tool_call_id",
         ),
+        (
+            {
+                "messages": [
+                    {"role": "assistant", "content": "B", "tool_calls": [1]}
+                ]
+            },
+            "tool call needs its id",
+        ),
+        (
+            {
+                "messages": [
+                    {
+                        "role": "assistant",
+                        "content": "B",
+                        "tool_calls": {"id": "c"},
+                    }
+                ]
+            },
+            "tool_calls must be a list",
+        ),
+        (
+            {
+                "messages": [
+                    {
+                        "role": "assistant",
+                        "content": "B",
+                        "tool_calls": [{"id": "c", "function": "f"}],
+                    }
+                ]
+            },
+            "tool call needs its id",
+        ),
+        (
+            {
+                "messages": [
+                    {
+                        "role": "assistant",
+                        "content": [{"type": "text", "text": 3}],
+                    }
+                ]
+            },
+            "text part must be text",
+        ),
+        (
+            {
+                "messages": [{"role": "assistant", "content": "B"}],
+                "tools": {"a": 1},
+            },
+            "tools must be a list",
+        ),
+        (
+            {
+                "messages": [{"role": "assistant", "content": "B"}],
+                "tools": [3],
+            },
+            "a tool needs a function",
+        ),
+        (
+            {
+                "messages": [{"role": "assistant", "content": "B"}],
+                "rejected": "no",
+            },
+            "rejected must be a list",
+        ),
+        (
+            {
+                "messages": [{"role": "assistant", "content": "B"}],
+                "metadata": {"labels": "x"},
+            },
+            "labels must be a list",
+        ),
+        (
+            {
+                "messages": [
+                    {"role": "tool", "tool_call_id": 5, "content": "r"},
+                    {"role": "assistant", "content": "B"},
+                ]
+            },
+            "needs its tool_call_id",
+        ),
     ],
 )
 def test_a_row_a_chat_cannot_carry_is_refused(

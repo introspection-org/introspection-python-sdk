@@ -80,9 +80,12 @@ def example_to_chat(
         attributes["gen_ai.system_instructions"] = json.dumps(
             [{"type": "text", "content": "\n\n".join(system)}]
         )
-    if row.get("tools"):
+    tools = row.get("tools")
+    if tools:
+        if not isinstance(tools, list):
+            raise TrainingConversionError("a row's tools must be a list")
         attributes["gen_ai.tool.definitions"] = json.dumps(
-            [_tool(tool) for tool in row["tools"]]
+            [_tool(tool) for tool in tools]
         )
     metadata = row.get("metadata") or {}
     if not isinstance(metadata, dict):
@@ -91,9 +94,19 @@ def example_to_chat(
     if model:
         attributes["gen_ai.request.model"] = str(model)
     rejected = row.get("rejected")
+    if rejected is not None and (
+        not isinstance(rejected, list)
+        or not all(isinstance(message, dict) for message in rejected)
+    ):
+        raise TrainingConversionError(
+            "a row's rejected must be a list of messages"
+        )
+    row_labels = metadata.get("labels") or []
+    if not isinstance(row_labels, list):
+        raise TrainingConversionError("a row's metadata.labels must be a list")
     return ImportedChat(
         attributes=attributes,
-        labels=_labels([*(metadata.get("labels") or []), *(labels or [])]),
+        labels=_labels([*row_labels, *(labels or [])]),
         comment=_comment(metadata.get("comment")),
         model=str(model) if model else None,
         rejected=json.dumps([_message(message) for message in rejected])
@@ -135,7 +148,10 @@ def _text(message: dict[str, Any]) -> str:
     if isinstance(content, str):
         return content
     if isinstance(content, list) and all(
-        isinstance(p, dict) and p.get("type") == "text" for p in content
+        isinstance(p, dict)
+        and p.get("type") == "text"
+        and isinstance(p.get("text", ""), str)
+        for p in content
     ):
         return "".join(p.get("text", "") for p in content)
     raise TrainingConversionError(
@@ -147,7 +163,10 @@ def _message(message: dict[str, Any]) -> dict[str, Any]:
     """A chat message as a GenAI message: role and parts."""
     role = message.get("role")
     if role == "tool":
-        if not message.get("tool_call_id"):
+        if (
+            not isinstance(message.get("tool_call_id"), str)
+            or not message["tool_call_id"]
+        ):
             raise TrainingConversionError(
                 "a tool message needs its tool_call_id"
             )
@@ -171,27 +190,39 @@ def _message(message: dict[str, Any]) -> dict[str, Any]:
     elif isinstance(content, list):
         for part in content:
             kind = part.get("type") if isinstance(part, dict) else None
-            if kind == "text":
-                parts.append({"type": "text", "content": part.get("text", "")})
-            elif kind == "thinking":
-                parts.append(
-                    {"type": "thinking", "content": part.get("thinking", "")}
-                )
-            else:
+            key = {"text": "text", "thinking": "thinking"}.get(str(kind))
+            if key is None:
                 raise TrainingConversionError(
                     f"a {role} message holds a {kind} part"
                 )
+            value = part.get(key, "")
+            if not isinstance(value, str):
+                raise TrainingConversionError(
+                    f"a {role} message's {kind} part must be text"
+                )
+            parts.append({"type": kind, "content": value})
     elif content is not None:
         raise TrainingConversionError(
             f"a {role} message's content must be text or parts"
         )
-    for call in message.get("tool_calls") or []:
+    calls = message.get("tool_calls") or []
+    if not isinstance(calls, list):
+        raise TrainingConversionError(
+            f"a {role} message's tool_calls must be a list"
+        )
+    for call in calls:
         if role != "assistant":
             raise TrainingConversionError(
                 f"a {role} message holds a tool call"
             )
-        function = call.get("function") or {}
-        if not call.get("id") or not function.get("name"):
+        function = call.get("function") if isinstance(call, dict) else None
+        if (
+            not isinstance(function, dict)
+            or not isinstance(call.get("id"), str)
+            or not call["id"]
+            or not isinstance(function.get("name"), str)
+            or not function["name"]
+        ):
             raise TrainingConversionError(
                 "a tool call needs its id and function name"
             )
