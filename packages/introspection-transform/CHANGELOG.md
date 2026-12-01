@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.7.0...introspection-transform-v0.7.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **transform:** a training step's loss:sum comes from its logprobs when unreported ([#348](https://github.com/introspection-org/introspection-python-sdk/issues/348)) ([069b142](https://github.com/introspection-org/introspection-python-sdk/commit/069b1423e9a0952499a637c9fe9a95023d3fe12f))
+
 ## [0.7.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.6.0...introspection-transform-v0.7.0) (2026-11-30)
 
 
