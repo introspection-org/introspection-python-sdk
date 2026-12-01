@@ -62,14 +62,27 @@ def lora_step(
     batch: list[RenderedExample],
     learning_rate: float,
 ) -> dict[str, float]:
-    """``forward_backward(..., "cross_entropy")`` then ``optim_step``."""
+    """``forward_backward(..., "cross_entropy")`` then ``optim_step``.
+
+    The step's ``loss:sum`` is the forward pass's: the provider's, else
+    computed from each target token's logprob, so a step's loss and the
+    held-out loss are the same quantity on every provider. Baseten reports a
+    step's loss only as ``loss``, a per-batch mean, beside each target
+    token's logprob. A step whose provider reports neither keeps its metrics
+    as they are; the step still trained.
+    """
     backward = client.forward_backward(datums(sdk_types, batch), LOSS)
     optimized = client.optim_step(
         sdk_types.AdamParams(learning_rate=learning_rate)
     )
-    metrics = backward.result().metrics
+    result = backward.result()
     optimized.result()
-    return {key: float(value) for key, value in metrics.items()}
+    metrics = {key: float(value) for key, value in result.metrics.items()}
+    if "loss:sum" not in metrics:
+        summed = _summed_loss(getattr(result, "loss_fn_outputs", None), batch)
+        if summed is not None:
+            metrics["loss:sum"] = summed
+    return metrics
 
 
 def lora_forward(
@@ -87,22 +100,32 @@ def lora_forward(
     forward = client.forward(datums(sdk_types, batch), LOSS).result()
     metrics = {key: float(value) for key, value in forward.metrics.items()}
     if "loss:sum" not in metrics:
-        outputs = forward.loss_fn_outputs or []
-        if len(outputs) != len(batch) or any(
-            "logprobs" not in o for o in outputs
-        ):
+        summed = _summed_loss(forward.loss_fn_outputs, batch)
+        if summed is None:
             raise ValueError(
                 "the forward pass reported neither loss:sum nor each target "
                 "token's logprobs"
             )
-        metrics["loss:sum"] = -sum(
-            logprob * weight
-            for output, example in zip(outputs, batch, strict=True)
-            for logprob, weight in zip(
-                _floats(output["logprobs"]), example.weights[1:], strict=True
-            )
-        )
+        metrics["loss:sum"] = summed
     return metrics
+
+
+def _summed_loss(
+    outputs: list[dict[str, Any]] | None, batch: list[RenderedExample]
+) -> float | None:
+    """Minus each target token's logprob times its weight, summed; ``None``
+    when the provider returned no logprobs for some example. The targets are
+    ``tokens[1:]``, weighted by ``weights[1:]``."""
+    outputs = outputs or []
+    if len(outputs) != len(batch) or any("logprobs" not in o for o in outputs):
+        return None
+    return -sum(
+        logprob * weight
+        for output, example in zip(outputs, batch, strict=True)
+        for logprob, weight in zip(
+            _floats(output["logprobs"]), example.weights[1:], strict=True
+        )
+    )
 
 
 def _floats(tensor: Any) -> list[float]:
