@@ -29,9 +29,11 @@ from introspection_transform.trainer.loop import (
     train,
 )
 from introspection_transform.trainer.lora import (
+    STEP_TIMEOUT_SECONDS,
     LoraAdapter,
     LoraSampler,
     LoraSession,
+    ProviderStalledError,
 )
 from introspection_transform.trainer.render import (
     ChatTokenizer,
@@ -62,8 +64,10 @@ __all__ = [
     "PromotionError",
     "ProviderRefs",
     "ProviderExtraMissing",
+    "ProviderStalledError",
     "RenderError",
     "RenderedExample",
+    "STEP_TIMEOUT_SECONDS",
     "SamplingAdapter",
     "StepReport",
     "TinkerAdapter",

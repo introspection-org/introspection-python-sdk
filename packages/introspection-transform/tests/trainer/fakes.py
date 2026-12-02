@@ -147,7 +147,7 @@ class FakeAdapter:
 class Future:
     value: Any
 
-    def result(self) -> Any:
+    def result(self, timeout: float | None = None) -> Any:
         return self.value
 
 
