@@ -456,6 +456,36 @@ requirements = client.runtimes.get(
 `client.endpoints` creates, lists, reads, updates and deletes the upstream hosts a
 project's runtimes reach; an MCP server's endpoint is the one a connection
 binds (`list(mcp_server_id=...)`).
+
+A `kind="inference"` endpoint deploys a training run's checkpoint on the
+owner's Baseten or Fireworks account. `create` takes the backend's API host,
+its key as `headers` and an `inference` spec, and answers at once with
+`endpoint.inference.status` `deploying`; read it until it is `active`, when
+`inference.base_url` and `inference.model` say where the model answers.
+`update(inference=EndpointInferenceReplicas(enabled=False))` scales it to no
+replicas and keeps the deployment, and `delete` undeploys it.
+
+```python
+from introspection_sdk.schemas.endpoints import (
+    EndpointInferenceSpec,
+    EndpointKind,
+    InferenceBackend,
+)
+
+endpoint = client.endpoints.create(
+    name="prompt-router-tuned",
+    host="api.baseten.co",
+    kind=EndpointKind.INFERENCE,
+    headers={"Authorization": "Api-Key ${BASETEN_API_KEY}"},
+    inference=EndpointInferenceSpec(
+        backend=InferenceBackend.BASETEN,
+        checkpoint="bt://loops:<run>/sampler_weights/final",
+        base_model="<base model>",
+        instance_type="<hardware>",
+        hf_endpoint_id=hugging_face_key.id,  # or hf_secret_name=...
+    ),
+)
+```
 [`author_runtime.py`](examples/introspection_examples/api/author_runtime.py)
 runs this flow end to end.
 
@@ -952,7 +982,7 @@ or id) on project-scoped calls when the credential does not name one.
 | `client.integrations.repositories(id)` | The repositories a GitHub integration's installation can reach, read with the control plane's own credential, in one response ([`project_admin.py`](examples/introspection_examples/api/project_admin.py)) |
 | `client.integrations.access_token(id, request=None)` | A short-lived provider token for an integration, never stored server-side; `request` is a `GitHubAccessTokenRequest` (default `metadata: read`, the server's cap today) ([`project_admin.py`](examples/introspection_examples/api/project_admin.py)) |
 | `client.judges` | The judges a Recipe declares: read, and toggle `enabled` / `sample_rate` |
-| `client.endpoints` | The upstream hosts a project's runtimes reach: `list`, `get`, `create` (an upsert), `update`, `delete` |
+| `client.endpoints` | The upstream hosts a project's runtimes reach, a deployed checkpoint (`kind="inference"`) among them: `list`, `get`, `create` (an upsert), `update`, `delete` |
 | `client.repositories.access_token(id)` | A short-lived Git provider token for a repository; only a sandbox's token gets one ([`repositories.py`](examples/introspection_examples/api/repositories.py)) |
 | `client.remotes.connect_docs()` | The `/v1/remotes/connect` WebSocket `introspection dev` dials out on: authentication, handshake and frames ([`remotes.py`](examples/introspection_examples/api/remotes.py)) |
 | `introspection_sdk.auth` | The device-code login `introspection login` runs ([`device_login.py`](examples/introspection_examples/api/device_login.py)): `request_device_code`, `poll_device_token`, `wait_for_device_token`, `development_credential`, `oidc_logout` |
