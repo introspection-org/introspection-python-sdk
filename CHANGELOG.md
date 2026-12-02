@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.57.0](https://github.com/introspection-org/introspection-python-sdk/compare/v0.56.0...v0.57.0) (2026-12-02)
+
+
+### Features
+
+* model inference endpoints (kind inference) and their deployment ([#350](https://github.com/introspection-org/introspection-python-sdk/issues/350)) ([9a9ceda](https://github.com/introspection-org/introspection-python-sdk/commit/9a9ceda272a6b96ab6db991299c3fae456cf07ab))
+
 ## [0.56.0](https://github.com/introspection-org/introspection-python-sdk/compare/v0.55.0...v0.56.0) (2026-11-30)
 
 
