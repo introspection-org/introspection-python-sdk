@@ -15,6 +15,8 @@ from introspection_sdk.pagination import AsyncPager
 from introspection_sdk.schemas.endpoints import (
     Endpoint,
     EndpointCreate,
+    EndpointInferenceReplicas,
+    EndpointInferenceSpec,
     EndpointKind,
     EndpointMetadata,
     EndpointUpdate,
@@ -28,7 +30,8 @@ class AsyncEndpoints(_AsyncResource):
     """CP ``/v1/endpoints`` namespace: the upstream hosts a project's
     runtimes reach. An MCP server's endpoint is made by the connection that
     binds it (:meth:`Connectors.authorize`); this namespace creates the
-    others and reads, edits and removes every one."""
+    others, a deployed checkpoint (``kind="inference"``) among them, and
+    reads, edits and removes every one."""
 
     def list(
         self,
@@ -79,11 +82,17 @@ class AsyncEndpoints(_AsyncResource):
         environment: str | None = None,
         verify_path: str | None = None,
         authorized_application_id: UUID | str | None = None,
+        inference: EndpointInferenceSpec | dict[str, Any] | None = None,
     ) -> Endpoint:
         """Create an endpoint, or update the one at the same host, runtime
         scope and environment. ``kind`` defaults to ``llm`` on the server;
         with ``verify_path`` set, the save fails (``ValidationError``)
-        unless a ``GET`` of it answers 2xx."""
+        unless a ``GET`` of it answers 2xx.
+
+        A ``kind="inference"`` endpoint takes ``inference``, the checkpoint
+        to deploy, with the backend's API host and its key as ``headers``.
+        The server answers at once with ``inference.status`` ``deploying``;
+        read the endpoint until it is ``active`` or ``failed``."""
         body = _body(
             EndpointCreate,
             {
@@ -99,6 +108,7 @@ class AsyncEndpoints(_AsyncResource):
                 "environment": environment,
                 "verify_path": verify_path,
                 "authorized_application_id": authorized_application_id,
+                "inference": inference,
             },
         )
         endpoint = await self._call(
@@ -144,8 +154,14 @@ class AsyncEndpoints(_AsyncResource):
         environment: str | None = None,
         verify_path: str | None = None,
         authorized_application_id: UUID | str | None = None,
+        inference: EndpointInferenceReplicas | dict[str, Any] | None = None,
     ) -> Endpoint:
-        """Update an endpoint; only the fields given are sent."""
+        """Update an endpoint; only the fields given are sent.
+
+        On a ``kind="inference"`` endpoint only ``name`` and ``inference``
+        may change: the replica range (both bounds together), or
+        ``enabled=False`` to scale it to no replicas and keep the
+        deployment (``True`` scales it back up)."""
         body = _body(
             EndpointUpdate,
             {
@@ -161,6 +177,7 @@ class AsyncEndpoints(_AsyncResource):
                 "environment": environment,
                 "verify_path": verify_path,
                 "authorized_application_id": authorized_application_id,
+                "inference": inference,
             },
         )
         endpoint = await self._call(
@@ -179,6 +196,9 @@ class AsyncEndpoints(_AsyncResource):
     async def delete(
         self, endpoint_id: UUID | str, *, project: str | UUID | None = None
     ) -> None:
+        """Delete an endpoint. An inference endpoint is undeployed first:
+        the server answers 202 and the endpoint reads ``deleting`` until the
+        backend has removed the model."""
         await self._delete(f"/v1/endpoints/{endpoint_id}", _project(project))
         logger.debug(
             "endpoint deleted", extra={"endpoint_id": str(endpoint_id)}

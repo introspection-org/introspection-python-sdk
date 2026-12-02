@@ -27,7 +27,7 @@ from .conftest import (
     recipe_payload,
     to_jsonable,
 )
-from .test_endpoints import endpoint
+from .test_endpoints import ENDPOINT_ID, endpoint, inference_endpoint
 from .test_project_admin import api_key_payload
 
 
@@ -235,6 +235,20 @@ def test_strict_models_an_endpoints_training_provider(fake_api: FakeAPI):
     assert training.kind == EndpointKind.TRAINING
     assert training.training_provider == "fireworks"
     assert mcp.training_provider is None
+
+
+@pytest.mark.usefixtures("strict")
+def test_strict_models_an_inference_endpoints_deployment(fake_api: FakeAPI):
+    fake_api.add(
+        "GET",
+        f"/v1/endpoints/{ENDPOINT_ID}",
+        json_body=inference_endpoint("active"),
+    )
+
+    found = Endpoints(fake_api.client()).get(ENDPOINT_ID)
+
+    assert found.inference is not None
+    assert found.inference.base_url is not None
 
 
 @pytest.mark.usefixtures("strict")
