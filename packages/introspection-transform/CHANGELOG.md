@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.7.2...introspection-transform-v0.8.0) (2026-12-03)
+
+
+### Features
+
+* **transform:** DPO on preference rows through the same LoRA calls as SFT ([#354](https://github.com/introspection-org/introspection-python-sdk/issues/354)) ([1d807cf](https://github.com/introspection-org/introspection-python-sdk/commit/1d807cff1b1cea569181743ecbb1e4eee2ed1de8))
+
 ## [0.7.2](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.7.1...introspection-transform-v0.7.2) (2026-12-03)
 
 
