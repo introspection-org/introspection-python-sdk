@@ -198,3 +198,42 @@ def assert_datums(data: list[Any], rows: list[dict[str, Any]]) -> None:
         targets = datum.loss_fn_inputs["target_tokens"].tolist()
         assert targets == example.tokens[1:]
         assert datum.loss_fn_inputs["weights"].tolist() == example.weights[1:]
+
+
+@dataclass
+class FakePreferenceAdapter(FakeAdapter):
+    """A :class:`FakeAdapter` whose policy learns: each step moves a
+    sequence's log-prob per target token by the weights it was given."""
+
+    learned: dict[tuple[int, ...], float] = field(default_factory=dict)
+    wrong_count: bool = False
+    wrong_length: bool = False
+
+    def step(
+        self, session: str, batch: list[RenderedExample], learning_rate: float
+    ) -> dict[str, float]:
+        metrics = super().step(session, batch, learning_rate)
+        for example in batch:
+            key = tuple(example.tokens)
+            self.learned[key] = self.learned.get(key, 0.0) + sum(
+                example.weights
+            )
+        return metrics
+
+    def logprobs(
+        self, session: str, batch: list[RenderedExample]
+    ) -> list[list[float]]:
+        self.calls.append(("logprobs", len(batch)))
+        out = [
+            [-1.0 + self.learned.get(tuple(example.tokens), 0.0)]
+            * (len(example.tokens) - 1 - (1 if self.wrong_length else 0))
+            for example in batch
+        ]
+        return out[:-1] if self.wrong_count else out
+
+
+def pair(prompt: str, good: str, bad: str) -> dict[str, Any]:
+    return {
+        **row(prompt, good),
+        "rejected": [{"role": "assistant", "content": bad}],
+    }

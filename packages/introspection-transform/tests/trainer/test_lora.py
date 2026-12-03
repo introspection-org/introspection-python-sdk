@@ -7,10 +7,15 @@ from typing import Any
 import fireworks.training.sdk as sdk
 import pytest
 
-from introspection_transform.trainer import RenderedExample
+from introspection_transform.trainer import (
+    LoraSession,
+    RenderedExample,
+    TinkerAdapter,
+)
 from introspection_transform.trainer.lora import (
     ProviderStalledError,
     lora_forward,
+    lora_logprobs,
     lora_step,
 )
 
@@ -168,3 +173,37 @@ def test_a_lost_session_is_a_stall_and_any_other_error_is_raised_as_it_is() -> (
     other = StallingClient(RuntimeError("401 unauthorized"))
     with pytest.raises(RuntimeError, match="401 unauthorized"):
         lora_forward(sdk, other, [EXAMPLE])
+
+
+def test_logprobs_are_each_examples_target_tokens() -> None:
+    client = Client(
+        Forwarded(
+            {"loss:sum": 9.0},
+            [
+                {"logprobs": Tensor([-9.0, -0.5, -0.25])},
+                {"logprobs": [-1.0, -2.0, -3.0]},
+            ],
+        )
+    )
+    assert lora_logprobs(sdk, client, [EXAMPLE, EXAMPLE]) == [
+        [-9.0, -0.5, -0.25],
+        [-1.0, -2.0, -3.0],
+    ]
+
+
+@pytest.mark.parametrize(
+    "outputs", [None, [{"logprobs": [-1.0, -1.0, -1.0]}], [{}, {}]]
+)
+def test_logprobs_missing_for_an_example_are_refused(outputs) -> None:
+    client = Client(Forwarded({}, outputs))
+    with pytest.raises(ValueError, match="no logprobs"):
+        lora_logprobs(sdk, client, [EXAMPLE, EXAMPLE])
+
+
+def test_a_lora_adapter_reads_logprobs_from_its_session_client() -> None:
+    client = Client(Forwarded({}, [{"logprobs": [-1.0, -2.0, -3.0]}]))
+    session = LoraSession(
+        service=None, client=client, base_model="m", training_id="t"
+    )
+    adapter = TinkerAdapter(service=object())
+    assert adapter.logprobs(session, [EXAMPLE]) == [[-1.0, -2.0, -3.0]]

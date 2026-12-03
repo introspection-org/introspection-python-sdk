@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 __all__ = [
     "METADATA_KEY",
+    "PreferenceAdapter",
     "ProviderRefs",
     "RenderedExample",
     "Session",
@@ -83,4 +84,19 @@ class TrainingAdapter(Protocol[Session]):
 
     def close(self, session: Session, ok: bool) -> None:
         """Ends the session, as succeeded or failed."""
+        ...
+
+
+class PreferenceAdapter(TrainingAdapter[Session], Protocol[Session]):
+    """A :class:`TrainingAdapter` that also reads the policy's log-probs, as
+    :func:`~introspection_transform.trainer.train_dpo` needs.
+
+    Its ``step`` takes any per-token weight, a negative one included.
+    """
+
+    def logprobs(
+        self, session: Session, batch: list[RenderedExample]
+    ) -> list[list[float]]:
+        """Each example's log-prob of each target token, ``tokens[1:]``, from
+        one forward pass with no backward pass or step."""
         ...

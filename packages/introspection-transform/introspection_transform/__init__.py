@@ -15,6 +15,7 @@ from introspection_transform.training import (
     TrainingMetadata,
     TrainingSource,
     dpo_pair,
+    preference_sides,
     sft_row,
     span_to_example,
 )
@@ -40,6 +41,7 @@ __all__ = [
     "atif_to_messages",
     "dpo_pair",
     "example_to_chat",
+    "preference_sides",
     "sft_row",
     "span_to_example",
     "spans_to_atif",
