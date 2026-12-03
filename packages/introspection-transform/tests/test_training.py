@@ -15,6 +15,7 @@ from introspection_transform.training import (
     TRAINING_FORMAT,
     TrainingConversionError,
     dpo_pair,
+    preference_sides,
     sft_row,
     span_to_example,
 )
@@ -406,3 +407,116 @@ def test_a_preference_pair_needs_a_rejected_reply() -> None:
         TrainingConversionError, match="needs a rejected reply"
     ):
         dpo_pair(span_to_example(router_span()))
+
+
+SYSTEM = {"role": "system", "content": "s", "trainable": False}
+ASK = {"role": "user", "content": "q", "trainable": False}
+SEARCH = {
+    "role": "assistant",
+    "content": None,
+    "trainable": False,
+    "tool_calls": [
+        {
+            "id": "c1",
+            "type": "function",
+            "function": {"name": "search", "arguments": "{}"},
+        }
+    ],
+}
+FOUND = {
+    "role": "tool",
+    "tool_call_id": "c1",
+    "content": "r",
+    "trainable": False,
+}
+GOOD = {"role": "assistant", "content": "good", "trainable": True}
+TOOLS = [{"type": "function", "function": {"name": "search"}}]
+
+
+def test_a_rejected_answer_shares_the_history() -> None:
+    row = {
+        "messages": [SYSTEM, ASK, SEARCH, FOUND, GOOD],
+        "rejected": [{"role": "assistant", "content": "bad"}],
+        "tools": TOOLS,
+        "metadata": {"labels": ["x"]},
+    }
+    chosen, rejected = preference_sides(row)
+    assert chosen == {
+        "messages": [SYSTEM, ASK, SEARCH, FOUND, GOOD],
+        "tools": TOOLS,
+    }
+    assert rejected == {
+        "messages": [
+            SYSTEM,
+            ASK,
+            SEARCH,
+            FOUND,
+            {"role": "assistant", "content": "bad", "trainable": True},
+        ],
+        "tools": TOOLS,
+    }
+
+
+def test_a_rejected_conversation_keeps_its_own_run() -> None:
+    other = [
+        {"role": "system", "content": "s"},
+        {"role": "user", "content": "q"},
+        {"role": "assistant", "content": "bad"},
+    ]
+    chosen, rejected = preference_sides(
+        {"messages": [SYSTEM, ASK, SEARCH, FOUND, GOOD], "rejected": other}
+    )
+    assert chosen == {"messages": [SYSTEM, ASK, SEARCH, FOUND, GOOD]}
+    assert [m["trainable"] for m in rejected["messages"]] == [
+        False,
+        False,
+        True,
+    ]
+    assert [m["content"] for m in rejected["messages"]] == ["s", "q", "bad"]
+
+
+def test_trainable_marked_on_rejected_is_kept() -> None:
+    other = [
+        {"role": "user", "content": "q", "trainable": False},
+        {"role": "assistant", "content": "step", "trainable": True},
+        {"role": "assistant", "content": "bad", "trainable": True},
+    ]
+    _, rejected = preference_sides(
+        {"messages": [ASK, GOOD], "rejected": other}
+    )
+    assert [m["trainable"] for m in rejected["messages"]] == [
+        False,
+        True,
+        True,
+    ]
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        ({"messages": [ASK, GOOD]}, "needs messages and a rejected list"),
+        ({"rejected": [GOOD]}, "needs messages and a rejected list"),
+        (
+            {"messages": [ASK, GOOD], "rejected": []},
+            "must be a list of messages",
+        ),
+        (
+            {"messages": [ASK, GOOD], "rejected": ["bad"]},
+            "must be a list of messages",
+        ),
+        (
+            {
+                "messages": [ASK],
+                "rejected": [{"role": "assistant", "content": "b"}],
+            },
+            "no trainable answer",
+        ),
+        (
+            {"messages": [ASK, GOOD], "rejected": [FOUND]},
+            "not 'tool'",
+        ),
+    ],
+)
+def test_a_row_that_is_not_a_pair_is_refused(row, message) -> None:
+    with pytest.raises(TrainingConversionError, match=message):
+        preference_sides(row)

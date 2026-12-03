@@ -83,6 +83,57 @@ predictions = sample(
 [(p.text, p.reference, p.clean) for p in predictions]  # score them your way
 ```
 
+### DPO
+
+`train_dpo` trains on preference rows: a row's `messages` end in the
+preferred answer, and `rejected` holds the other. `rejected` starting with an
+assistant message replaces the final answer, so both share one history; one
+starting with a system or user message is the other attempt's whole
+conversation. Only `trainable` tokens are compared: the final answer unless a
+row marks more.
+
+```python
+from introspection_transform.trainer import train_dpo
+
+pairs = [
+    {
+        "messages": [
+            {
+                "role": "user",
+                "content": "Can I train with RL yet?",
+                "trainable": False,
+            },
+            {
+                "role": "assistant",
+                "content": "Not yet: SFT runs today.",
+                "trainable": True,
+            },
+        ],
+        "rejected": [
+            {"role": "assistant", "content": "Yes, set train.method: rl."}
+        ],
+    },
+]
+run = train_dpo(
+    pairs,
+    adapter,
+    tokenizer,
+    base_model="accounts/fireworks/models/glm-5p3-flash",
+    training_id=training_id,
+    stop_tokens=stops,
+    beta=0.1,
+    batch_size=8,  # pairs
+    learning_rate=1e-5,
+)
+run.metrics[-1]  # loss, pref_accuracy, margin, chosen_logp, rejected_logp
+```
+
+No provider computes the DPO loss: each step reads the policy's log-probs
+with a forward pass, then takes a cross-entropy step whose token weights are
+the loss's gradient, negative on the rejected side. The provider must accept
+a negative weight. The reference log-probs are read once, before the first
+step, while the new LoRA adapter is still the base model.
+
 Each row is rendered with the base model's chat template: the tokens of the
 trainable reply get weight 1, everything before it 0. With `stop_tokens` (the
 model's generation `eos_token_id` list), the trained reply ends right after its

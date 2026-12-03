@@ -25,6 +25,7 @@ __all__ = [
     "Reply",
     "datums",
     "lora_forward",
+    "lora_logprobs",
     "lora_step",
 ]
 
@@ -146,6 +147,27 @@ def lora_forward(
     return metrics
 
 
+def lora_logprobs(
+    sdk_types: Any, client: Any, batch: list[RenderedExample]
+) -> list[list[float]]:
+    """``forward(..., "cross_entropy")``: each example's target-token
+    log-probs, aligned with ``tokens[1:]``.
+
+    Raises:
+        ValueError: the provider returned no log-probs for some example.
+        ProviderStalledError: the provider never ran the pass.
+    """
+    forward = _wait(
+        client.forward(datums(sdk_types, batch), LOSS), "forward pass"
+    )
+    outputs = getattr(forward, "loss_fn_outputs", None) or []
+    if len(outputs) != len(batch) or any("logprobs" not in o for o in outputs):
+        raise ValueError(
+            "the forward pass returned no logprobs for every example"
+        )
+    return [_floats(output["logprobs"]) for output in outputs]
+
+
 def _summed_loss(
     outputs: list[dict[str, Any]] | None, batch: list[RenderedExample]
 ) -> float | None:
@@ -257,6 +279,11 @@ class LoraAdapter(ABC):
         self, session: LoraSession, batch: list[RenderedExample]
     ) -> dict[str, float]:
         return lora_forward(self.types, session.client, batch)
+
+    def logprobs(
+        self, session: LoraSession, batch: list[RenderedExample]
+    ) -> list[list[float]]:
+        return lora_logprobs(self.types, session.client, batch)
 
     def save_weights(self, session: LoraSession, name: str) -> Any:
         """The SDK's future of the saved sampler weights."""

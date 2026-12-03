@@ -54,6 +54,7 @@ __all__ = [
     "TrainingMetadata",
     "TrainingSource",
     "dpo_pair",
+    "preference_sides",
     "sft_row",
     "span_to_example",
 ]
@@ -61,6 +62,8 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 TRAINING_FORMAT = "introspection.training/v1"
+
+_CONVERSATION_OPENERS = ("system", "user")
 
 
 class TrainingConversionError(ValueError):
@@ -231,6 +234,69 @@ def dpo_pair(example: TrainingExample) -> dict[str, Any]:
         "chosen": {"messages": prompt + chosen},
         "rejected": {"messages": prompt + rejected},
     }
+
+
+def preference_sides(
+    row: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """A preference row's preferred and rejected side, each an SFT row.
+
+    The preferred side is the row's own ``messages``. How ``rejected`` starts
+    says what the rejected side is: an ``assistant`` message replaces the
+    row's trailing ``trainable`` messages, so both sides share one history;
+    a ``system`` or ``user`` message makes it a whole conversation of its
+    own. A rejected message without ``trainable`` is untrained, except the
+    last when none carries it, which is the rejected answer. Both sides keep
+    the row's ``tools``.
+
+    Raises:
+        TrainingConversionError: the row has no ``rejected`` list of
+            messages, ``rejected`` starts with another role, or the
+            preferred side has no trainable message.
+    """
+    messages = row.get("messages")
+    rejected = row.get("rejected")
+    if not isinstance(messages, list) or not isinstance(rejected, list):
+        raise TrainingConversionError(
+            "a preference row needs messages and a rejected list"
+        )
+    if not rejected or not all(isinstance(m, dict) for m in rejected):
+        raise TrainingConversionError(
+            "a preference row's rejected must be a list of messages"
+        )
+    first = next(
+        (index for index, m in enumerate(messages) if m.get("trainable")),
+        None,
+    )
+    if first is None:
+        raise TrainingConversionError(
+            "a preference row's messages have no trainable answer"
+        )
+    opener = rejected[0].get("role")
+    if opener == "assistant":
+        history = [{**m, "trainable": False} for m in messages[:first]]
+    elif opener in _CONVERSATION_OPENERS:
+        history = []
+    else:
+        raise TrainingConversionError(
+            "rejected must start with an assistant message, or with a "
+            f"system or user one, not {opener!r}"
+        )
+    marked = any("trainable" in m for m in rejected)
+    rejected_messages = [
+        {
+            **m,
+            "trainable": bool(m.get("trainable"))
+            if marked
+            else index == len(rejected) - 1,
+        }
+        for index, m in enumerate(rejected)
+    ]
+    tools = {"tools": row["tools"]} if row.get("tools") else {}
+    return (
+        {"messages": list(messages), **tools},
+        {"messages": history + rejected_messages, **tools},
+    )
 
 
 def _wire(

@@ -6,7 +6,7 @@ import logging
 import random
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from typing import Any
+from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
@@ -25,12 +25,17 @@ __all__ = ["EvalLoss", "StepReport", "TrainingRun", "train"]
 
 logger = logging.getLogger(__name__)
 
+Item = TypeVar("Item")
+
 
 class EvalLoss(BaseModel):
-    """The held-out loss after a training step, per weighted token."""
+    """The held-out loss after a training step: per weighted token for SFT,
+    per pair for DPO."""
 
     step: int
     loss: float
+    metrics: dict[str, float] = {}
+    """The method's other held-out measures, such as DPO's ``pref_accuracy``."""
 
 
 class TrainingRun(BaseModel):
@@ -60,6 +65,8 @@ class StepReport(BaseModel):
     metrics: dict[str, float]
     eval_loss: float | None = None
     """The held-out loss after this step, when the run evaluated after it."""
+    eval_metrics: dict[str, float] = {}
+    """The held-out measures beside ``eval_loss``, when the method has any."""
     refs: ProviderRefs = ProviderRefs()
     """Where the run lives on the provider's side, known from its first step: a page can link
     to the provider while the run goes on."""
@@ -189,12 +196,12 @@ def _held_out_loss(
 
 
 def _batches(
-    examples: list[RenderedExample],
+    examples: list[Item],
     order: random.Random,
     epochs: int,
     max_steps: int | None,
     batch_size: int,
-) -> Iterator[list[RenderedExample]]:
+) -> Iterator[list[Item]]:
     """Each step's batch: ``epochs`` shuffled passes, or exactly ``max_steps``."""
     if not examples:
         return

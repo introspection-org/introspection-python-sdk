@@ -1,4 +1,4 @@
-"""LoRA SFT on ``introspection.training/v1`` rows: Fireworks, Tinker, Loops.
+"""LoRA SFT and DPO on ``introspection.training/v1`` rows: Fireworks, Tinker, Loops.
 
 :func:`train` renders each :func:`~introspection_transform.training.sft_row`
 with the base model's chat template and drives one :class:`TrainingAdapter`:
@@ -6,17 +6,25 @@ with the base model's chat template and drives one :class:`TrainingAdapter`:
 each behind the extra of its name (``fireworks``, ``tinker``, ``baseten``) and
 each a :class:`LoraAdapter` that overrides only where its SDK differs.
 :func:`sample` samples a base or trained model on the same rows through the
-same adapters, with no deployment. Importing this package needs no extra; an
+same adapters, with no deployment. :func:`train_dpo` trains on preference
+rows through the same adapters' log-probs and steps. Importing this package needs no extra; an
 adapter imports its SDK when it is built.
 """
 
 from introspection_transform.trainer.adapter import (
     METADATA_KEY,
+    PreferenceAdapter,
     ProviderRefs,
     RenderedExample,
     TrainingAdapter,
 )
 from introspection_transform.trainer.baseten import BasetenAdapter
+from introspection_transform.trainer.dpo import (
+    PreferencePair,
+    dpo_pair_loss,
+    render_pair,
+    train_dpo,
+)
 from introspection_transform.trainer.extras import ProviderExtraMissing
 from introspection_transform.trainer.fireworks import (
     FireworksAdapter,
@@ -61,6 +69,8 @@ __all__ = [
     "LoraSampler",
     "LoraSession",
     "Prediction",
+    "PreferenceAdapter",
+    "PreferencePair",
     "PromotionError",
     "ProviderRefs",
     "ProviderExtraMissing",
@@ -74,10 +84,13 @@ __all__ = [
     "TrainingAdapter",
     "TrainingRun",
     "chat_message",
+    "dpo_pair_loss",
     "generation_stop_tokens",
     "prompt_tokens",
     "render_example",
+    "render_pair",
     "reply_text",
     "sample",
     "train",
+    "train_dpo",
 ]
