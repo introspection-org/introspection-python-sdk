@@ -4,6 +4,7 @@ where its SDK differs."""
 
 from __future__ import annotations
 
+import concurrent.futures
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -16,6 +17,8 @@ from introspection_transform.trainer.adapter import (
 
 __all__ = [
     "LOSS",
+    "STEP_TIMEOUT_SECONDS",
+    "ProviderStalledError",
     "LoraAdapter",
     "LoraSampler",
     "LoraSession",
@@ -26,6 +29,37 @@ __all__ = [
 ]
 
 LOSS = "cross_entropy"
+
+# How long a step's call may wait on the provider. Fireworks expires a serverless training
+# session after 10 minutes without an active run, so a step its provider has not run in that
+# time never will.
+STEP_TIMEOUT_SECONDS = 600.0
+
+
+class ProviderStalledError(RuntimeError):
+    """The provider accepted a step's call and never ran it: its training session stalled or
+    expired. The run up to the last step it reported trained; a new session can go on from its
+    checkpoint."""
+
+
+def _wait(
+    future: Any, what: str, timeout: float = STEP_TIMEOUT_SECONDS
+) -> Any:
+    """``future.result()``, bounded by ``timeout``: a call the provider dropped is raised as
+    :class:`ProviderStalledError`, not waited on until the SDK gives up."""
+    try:
+        return future.result(timeout=timeout)
+    except (TimeoutError, concurrent.futures.TimeoutError) as exc:
+        raise ProviderStalledError(
+            f"the provider returned no {what} in {round(timeout / 60)} minutes: "
+            "its training session stalled or expired"
+        ) from exc
+    except Exception as exc:
+        if "session or run not found" in str(exc):
+            raise ProviderStalledError(
+                f"the provider lost the training session during the {what}: {exc}"
+            ) from exc
+        raise
 
 
 class Reply:
@@ -75,8 +109,8 @@ def lora_step(
     optimized = client.optim_step(
         sdk_types.AdamParams(learning_rate=learning_rate)
     )
-    result = backward.result()
-    optimized.result()
+    result = _wait(backward, "forward-backward pass")
+    _wait(optimized, "optimizer step")
     metrics = {key: float(value) for key, value in result.metrics.items()}
     if "loss:sum" not in metrics:
         summed = _summed_loss(getattr(result, "loss_fn_outputs", None), batch)
@@ -97,7 +131,9 @@ def lora_forward(
     Raises:
         ValueError: the provider reported neither.
     """
-    forward = client.forward(datums(sdk_types, batch), LOSS).result()
+    forward = _wait(
+        client.forward(datums(sdk_types, batch), LOSS), "forward pass"
+    )
     metrics = {key: float(value) for key, value in forward.metrics.items()}
     if "loss:sum" not in metrics:
         summed = _summed_loss(forward.loss_fn_outputs, batch)

@@ -8,7 +8,11 @@ import fireworks.training.sdk as sdk
 import pytest
 
 from introspection_transform.trainer import RenderedExample
-from introspection_transform.trainer.lora import lora_forward, lora_step
+from introspection_transform.trainer.lora import (
+    ProviderStalledError,
+    lora_forward,
+    lora_step,
+)
 
 from .fakes import Future
 
@@ -111,3 +115,56 @@ def test_a_step_keeps_a_reported_summed_loss_and_one_with_neither_as_it_is() -> 
     assert lora_step(sdk, reported, [EXAMPLE], 1e-4) == {"loss:sum": 3.5}
     neither = Client(Forwarded({"loss": 0.5}, None))
     assert lora_step(sdk, neither, [EXAMPLE], 1e-4) == {"loss": 0.5}
+
+
+class Stalled:
+    """A future the provider never resolves: its call times out, or comes back not found."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+        self.timeouts: list[float | None] = []
+
+    def result(self, timeout: float | None = None) -> Any:
+        self.timeouts.append(timeout)
+        raise self.error
+
+
+class StallingClient(Client):
+    def __init__(self, error: Exception) -> None:
+        super().__init__(Forwarded({}, None))
+        self.stalled = Stalled(error)
+
+    def forward_backward(self, data: list[Any], loss_fn: str) -> Any:
+        return self.stalled
+
+    def forward(self, data: list[Any], loss_fn: str) -> Any:
+        return self.stalled
+
+
+def test_a_step_the_provider_never_runs_is_a_stall_within_its_session_expiry() -> (
+    None
+):
+    client = StallingClient(TimeoutError())
+    with pytest.raises(
+        ProviderStalledError, match="no forward-backward pass in 10 minutes"
+    ):
+        lora_step(sdk, client, [EXAMPLE], 1e-4)
+    assert client.stalled.timeouts == [600.0]
+
+
+def test_a_lost_session_is_a_stall_and_any_other_error_is_raised_as_it_is() -> (
+    None
+):
+    lost = StallingClient(
+        RuntimeError(
+            "retrieve_future: session or run not found or not accessible"
+        )
+    )
+    with pytest.raises(
+        ProviderStalledError,
+        match="lost the training session during the forward pass",
+    ):
+        lora_forward(sdk, lost, [EXAMPLE])
+    other = StallingClient(RuntimeError("401 unauthorized"))
+    with pytest.raises(RuntimeError, match="401 unauthorized"):
+        lora_forward(sdk, other, [EXAMPLE])
