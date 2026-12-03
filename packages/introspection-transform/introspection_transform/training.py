@@ -254,13 +254,21 @@ def preference_sides(
             messages, ``rejected`` starts with another role, or the
             preferred side has no trainable message.
     """
-    messages = row.get("messages")
-    rejected = row.get("rejected")
-    if not isinstance(messages, list) or not isinstance(rejected, list):
+    given_messages = row.get("messages")
+    given_rejected = row.get("rejected")
+    if not isinstance(given_messages, list) or not isinstance(
+        given_rejected, list
+    ):
         raise TrainingConversionError(
             "a preference row needs messages and a rejected list"
         )
-    if not rejected or not all(isinstance(m, dict) for m in rejected):
+    messages = [m for m in given_messages if isinstance(m, dict)]
+    rejected = [m for m in given_rejected if isinstance(m, dict)]
+    if len(messages) != len(given_messages):
+        raise TrainingConversionError(
+            "a preference row's messages must be a list of messages"
+        )
+    if not rejected or len(rejected) != len(given_rejected):
         raise TrainingConversionError(
             "a preference row's rejected must be a list of messages"
         )
@@ -294,7 +302,7 @@ def preference_sides(
     ]
     tools = {"tools": row["tools"]} if row.get("tools") else {}
     return (
-        {"messages": list(messages), **tools},
+        {"messages": messages, **tools},
         {"messages": history + rejected_messages, **tools},
     )
 

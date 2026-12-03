@@ -505,6 +505,10 @@ def test_trainable_marked_on_rejected_is_kept() -> None:
             "must be a list of messages",
         ),
         (
+            {"messages": [ASK, "good"], "rejected": [GOOD]},
+            "messages must be a list of messages",
+        ),
+        (
             {
                 "messages": [ASK],
                 "rejected": [{"role": "assistant", "content": "b"}],
