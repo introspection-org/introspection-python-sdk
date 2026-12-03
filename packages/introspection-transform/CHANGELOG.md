@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.7.1...introspection-transform-v0.7.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **transform:** a training step the provider never runs fails within its session's expiry ([#352](https://github.com/introspection-org/introspection-python-sdk/issues/352)) ([21c93aa](https://github.com/introspection-org/introspection-python-sdk/commit/21c93aafcb3d9f2275034224fe29896bf2519181))
+
 ## [0.7.1](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.7.0...introspection-transform-v0.7.1) (2026-12-01)
 
 
