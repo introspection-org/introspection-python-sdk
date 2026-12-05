@@ -540,7 +540,7 @@ def test_03_repository(world: World) -> None:
             "provider": "introspection",
             "default_branch": "main",
             "provisioning_status": "pending",
-            "seed_template": "pi-agent",
+            "seed_template": "template-starter",
             "created_at": "[timestamp]",
             "pushed_at": None,
             "head_commit_sha": None,
