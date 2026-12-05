@@ -49,7 +49,7 @@ def repository(**over: Any) -> dict[str, Any]:
         "provider": "hosted",
         "default_branch": "main",
         "provisioning_status": "ready",
-        "seed_template": "pi-agent",
+        "seed_template": "template-starter",
         "created_at": "2026-09-01T00:00:00Z",
         "pushed_at": None,
         "head_commit_sha": COMMIT,
@@ -576,8 +576,8 @@ async def test_async_repository_writes(fake_api: FakeAPI):
         },
     )
     repos = async_repositories(fake_api)
-    await repos.create("support", seed_template="pi-agent")
-    assert fake_api.last_request.json()["seed_template"] == "pi-agent"
+    await repos.create("support", seed_template="template-starter")
+    assert fake_api.last_request.json()["seed_template"] == "template-starter"
     page = await repos.branches(REPOSITORY_ID, q="ma", limit=10)
     assert page.records[0].name == "main"
     assert fake_api.last_request.params.get("q") == "ma"
