@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.57.1](https://github.com/introspection-org/introspection-python-sdk/compare/v0.57.0...v0.57.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **walk:** expect the template-starter seed ([#356](https://github.com/introspection-org/introspection-python-sdk/issues/356)) ([2a08ef3](https://github.com/introspection-org/introspection-python-sdk/commit/2a08ef35cd655007cca5f0cf33bb2a9e9d880f17))
+
 ## [0.57.0](https://github.com/introspection-org/introspection-python-sdk/compare/v0.56.0...v0.57.0) (2026-12-02)
 
 
