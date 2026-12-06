@@ -2,7 +2,7 @@
 tokens and requests it signs, and the R3 proposals it reads."""
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 import httpx2 as httpx
 from opentelemetry import trace
@@ -13,7 +13,14 @@ from introspection_aauth.protocol.claims import (
     ServerDwk,
 )
 from introspection_aauth.protocol.errors import VerificationError
-from introspection_aauth.protocol.keys import Jwks, SigningKey, jwks, s256
+from introspection_aauth.protocol.keys import (
+    ALGORITHMS,
+    DEFAULT_ALGORITHMS,
+    Jwks,
+    SigningKey,
+    jwks,
+    s256,
+)
 from introspection_aauth.protocol.urls import (
     https_origin,
     same_origin,
@@ -25,23 +32,54 @@ logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
 
 
+#: One signing key, or several: the first signs, the rest are published.
+SigningKeys = SigningKey | Sequence[SigningKey]
+
+
+def accepted_algorithms(algorithms: Collection[str]) -> tuple[str, ...]:
+    """`algorithms` checked: each one this library verifies with, at least
+    one, and so never `none`, a symmetric algorithm or `EdDSA`."""
+    unknown = [alg for alg in algorithms if alg not in ALGORITHMS]
+    if unknown or not algorithms:
+        raise ValueError(
+            f"accepted algorithms are some of {', '.join(ALGORITHMS)}"
+        )
+    return tuple(dict.fromkeys(algorithms))
+
+
 class Identity:
-    """A server's identifier and keys: the current key signs, and the
-    previous ones stay published until what they signed has expired."""
+    """A server's identifier and keys: the current key signs, its other
+    current keys (an Ed25519 key beside an ML-DSA-65 one, say) are
+    published beside it, and the previous ones stay published until what
+    they signed has expired. `algorithms` are those it accepts from others."""
 
     def __init__(
         self,
         issuer: str,
         dwk: ServerDwk,
-        signing_key: SigningKey,
+        signing_key: SigningKeys,
         previous_keys: Sequence[SigningKey] = (),
+        algorithms: Collection[str] = DEFAULT_ALGORITHMS,
     ):
         if not https_origin(issuer):
             raise ValueError("an issuer is an https origin with no path")
+        current = (
+            [signing_key]
+            if isinstance(signing_key, SigningKey)
+            else list(signing_key)
+        )
+        if not current:
+            raise ValueError("a server signs with at least one key")
         self.issuer = issuer.rstrip("/")
         self.dwk = dwk
-        self.key = signing_key
-        self.keys = [signing_key, *previous_keys]
+        self.key = current[0]
+        self.keys = list(
+            {k.kid: k for k in [*current, *previous_keys]}.values()
+        )
+        self.algorithms = accepted_algorithms(algorithms)
+        own = {k.alg for k in self.keys}
+        if not own <= set(self.algorithms):
+            raise ValueError("a server accepts what it signs with")
 
     def jwks(self) -> Jwks:
         return jwks(self.keys)
@@ -52,7 +90,9 @@ class Identity:
     def verify_own(
         self, token: str, typ: str, now: int, model: type[ClaimsModel]
     ) -> ClaimsModel:
-        claims = jwt.verify(token, self.jwks(), typ, now, model)
+        claims = jwt.verify(
+            token, self.jwks(), typ, now, model, algorithms=self.algorithms
+        )
         if claims.iss != self.issuer:
             raise VerificationError("invalid_jwt", "not issued here")
         return claims

@@ -38,6 +38,7 @@ from introspection_aauth.protocol.claims import (
 )
 from introspection_aauth.protocol.errors import Problem
 from introspection_aauth.protocol.httpsig import jwt_key, sign
+from introspection_aauth.protocol.identity import SigningKeys
 from introspection_aauth.protocol.json import JsonObject
 from introspection_aauth.protocol.jwt import (
     AGENT_TOKEN,
@@ -46,7 +47,7 @@ from introspection_aauth.protocol.jwt import (
     decode,
     encode,
 )
-from introspection_aauth.protocol.keys import b64url
+from introspection_aauth.protocol.keys import DEFAULT_ALGORITHMS, b64url
 from introspection_aauth.protocol.wire import ServerMetadata
 
 AP = "https://agents.example"
@@ -82,7 +83,7 @@ def problem(response: httpx.Response) -> Problem:
 def forge(claims: JsonObject, key: SigningKey, typ: str) -> str:
     """A token over a raw payload no claims model would build, for tests of
     malformed tokens."""
-    header = Header(alg="Ed25519", typ=typ, kid=key.kid)
+    header = Header(alg=key.alg, typ=typ, kid=key.kid)
     signing_input = ".".join(
         (
             b64url(header.model_dump_json(exclude_none=True).encode()),
@@ -127,13 +128,24 @@ class InProcessTransport(httpx.AsyncBaseTransport):
 
 class World:
     def __init__(
-        self, policy: Policy | None = None, ps_store: MemoryStore | None = None
+        self,
+        policy: Policy | None = None,
+        ps_store: MemoryStore | None = None,
+        *,
+        alg: str = "Ed25519",
+        ps_key: SigningKeys | None = None,
+        as_key: SigningKeys | None = None,
+        as_algorithms: tuple[str, ...] | None = None,
+        ps_algorithms: tuple[str, ...] | None = None,
     ) -> None:
+        """Every party's key is an `alg` key, unless `ps_key` or `as_key`
+        names the Person Server's or the Access Server's; `ps_algorithms` and
+        `as_algorithms` are what each accepts, when not its default."""
         self.now = T0
         self.transport = InProcessTransport()
         self.http = httpx.AsyncClient(transport=self.transport)
         self.ap_key, self.resource_key, self.agent_key = (
-            SigningKey.generate() for _ in range(3)
+            SigningKey.generate(alg) for _ in range(3)
         )
         self.transport.documents |= {
             f"{AP}/.well-known/aauth-agent.json": ServerMetadata(
@@ -148,7 +160,7 @@ class World:
         self.ps_store = ps_store or MemoryStore()
         self.ps = PersonServer(
             PS,
-            SigningKey.generate(),
+            ps_key or SigningKey.generate(alg),
             self.ps_store,
             subject_secret=b"test-subject-secret",
             agent_providers=[AP],
@@ -156,12 +168,13 @@ class World:
             endpoint_base=f"{PS}/aauth",
             default_tenant=TENANT,
             clock=lambda: self.now,
+            algorithms=ps_algorithms or DEFAULT_ALGORITHMS,
         )
         self.policy: Policy = policy or (lambda request: Verdict.allow())
         self.access_store = AccessStore()
         self.access = AccessServer(
             AS,
-            SigningKey.generate(),
+            as_key or SigningKey.generate(alg),
             lambda request: self.policy(request),
             resources=[RESOURCE],
             person_servers=[PS],
@@ -169,6 +182,7 @@ class World:
             http=self.http,
             store=self.access_store,
             clock=lambda: self.now,
+            algorithms=as_algorithms or DEFAULT_ALGORITHMS,
         )
         for origin, router in (
             (PS, person_server_router(self.ps)),

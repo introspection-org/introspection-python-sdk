@@ -1,6 +1,7 @@
 """Compact JWS for AAuth's tokens, signed and verified under fully-specified
 algorithms (`#token-format`)."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import TypeVar
 
@@ -13,6 +14,7 @@ from introspection_aauth.protocol.claims import (
 from introspection_aauth.protocol.errors import VerificationError
 from introspection_aauth.protocol.json import JsonObject
 from introspection_aauth.protocol.keys import (
+    DEFAULT_ALGORITHMS,
     Jwk,
     Jwks,
     SigningKey,
@@ -80,7 +82,7 @@ def _algorithm(key: Jwk) -> str | None:
 
 
 def encode(claims: Claims, key: SigningKey, typ: str) -> str:
-    header = Header(alg="Ed25519", typ=typ, kid=key.kid)
+    header = Header(alg=key.alg, typ=typ, kid=key.kid)
     signing_input = ".".join(
         b64url(part.model_dump_json(exclude_none=True).encode())
         for part in (header, claims)
@@ -128,19 +130,29 @@ def verify(
     typ: str,
     now: int,
     model: type[ClaimsModel],
+    *,
+    algorithms: Collection[str] = DEFAULT_ALGORITHMS,
 ) -> ClaimsModel:
     """The claims of `token`, read into `model`: signed by one of `keys`, of
-    type `typ`, unexpired at `now`, and valid as that token on its own."""
+    type `typ`, unexpired at `now`, and valid as that token on its own. Its
+    `alg` must be one of `algorithms` and the algorithm of the key that
+    verifies it, so neither a header nor a key can choose for the other."""
     decoded = decode(token)
     if decoded.header.typ != typ:
         raise VerificationError("invalid_jwt", f"not an {typ}")
+    if decoded.header.alg not in algorithms:
+        raise VerificationError(
+            "unsupported_algorithm", f"{decoded.header.alg} is not accepted"
+        )
     kid = decoded.header.kid
     candidates = [k for k in keys.keys if kid is None or k.kid == kid]
     if not candidates:
         raise VerificationError("unknown_key", "signed by a key not published")
     if not any(
         _algorithm(k) == decoded.header.alg
-        and verify_signature(k, decoded.signing_input, decoded.signature)
+        and verify_signature(
+            k, decoded.signing_input, decoded.signature, algorithms
+        )
         for k in candidates
     ):
         raise VerificationError("invalid_jwt", "the signature does not verify")

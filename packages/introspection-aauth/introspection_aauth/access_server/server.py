@@ -48,7 +48,7 @@ from introspection_aauth.protocol.expectations import (
     ResourceTokenExpectation,
 )
 from introspection_aauth.protocol.httpsig import SignedRequest
-from introspection_aauth.protocol.keys import SigningKey
+from introspection_aauth.protocol.identity import SigningKeys
 from introspection_aauth.protocol.models import Budget
 from introspection_aauth.protocol.pending import (
     pending,
@@ -80,7 +80,7 @@ class AccessServer(Server):
     def __init__(
         self,
         issuer: str,
-        signing_key: SigningKey,
+        signing_key: SigningKeys,
         policy: Policy,
         *,
         resources: Sequence[str],
@@ -109,6 +109,7 @@ class AccessServer(Server):
             name=self.name or None,
             jwks_uri=f"{self.issuer}/.well-known/aauth-access-jwks.json",
             auth_token_endpoint=f"{self.endpoint_base}/token",
+            accept_signature_algs=list(self.algorithms),
         )
 
     def pending_url(self, pending_id: str) -> str:
@@ -122,6 +123,7 @@ class AccessServer(Server):
             self._person_servers,
             PERSON_DWK,
             self.clock(),
+            algorithms=self.algorithms,
         )
         body = parse(TokenRequest, request.body)
         if body.upstream_token is not None or body.subagent_token is not None:
@@ -202,6 +204,7 @@ class AccessServer(Server):
             self._person_servers,
             PERSON_DWK,
             self.clock(),
+            algorithms=self.algorithms,
         )
         record = await self.store.select_pending(pending_id)
         if record is None or record.request.ps != ps:
@@ -283,6 +286,7 @@ class AccessServer(Server):
             ResourceTokenExpectation(
                 ps=ps, aud=self.issuer, requires_presented=True
             ),
+            algorithms=self.algorithms,
         )
 
     async def _agent_token(
@@ -290,7 +294,11 @@ class AccessServer(Server):
     ) -> AgentTokenClaims:
         try:
             claims = await verify_agent_token(
-                token, self.discovery, self._providers, self.clock()
+                token,
+                self.discovery,
+                self._providers,
+                self.clock(),
+                algorithms=self.algorithms,
             )
         except VerificationError as exc:
             raise InvalidRequest(f"agent_token: {exc.detail}") from None
@@ -321,6 +329,7 @@ class AccessServer(Server):
                     jwt.PERSON_TOKEN,
                     self.clock(),
                     PersonTokenClaims,
+                    algorithms=self.algorithms,
                 ),
             )
         except VerificationError as exc:

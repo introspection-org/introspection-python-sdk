@@ -5,7 +5,7 @@ R3 proposal, and answer a request that has to wait."""
 import logging
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import NotRequired, Protocol, TypedDict, TypeVar, Unpack
 
 import httpx2 as httpx
@@ -20,8 +20,12 @@ from introspection_aauth.protocol.claims import (
 )
 from introspection_aauth.protocol.discovery import Discovery
 from introspection_aauth.protocol.errors import InvalidRequest
-from introspection_aauth.protocol.identity import Identity
-from introspection_aauth.protocol.keys import Jwks, SigningKey
+from introspection_aauth.protocol.identity import Identity, SigningKeys
+from introspection_aauth.protocol.keys import (
+    DEFAULT_ALGORITHMS,
+    Jwks,
+    SigningKey,
+)
 
 __all__ = [
     "ACCESS_DWK",
@@ -74,6 +78,10 @@ class ServerOptions(TypedDict):
     its protocol routes live, its clock and ids, and how long to wait."""
 
     previous_keys: NotRequired[Sequence[SigningKey]]
+    #: The algorithms it accepts on the tokens and request signatures it
+    #: verifies, published as `accept_signature_algs`; by default
+    #: `Ed25519`, `ES256` and `ML-DSA-65`.
+    algorithms: NotRequired[Collection[str]]
     #: The URL its protocol routes are under, e.g. `{issuer}/aauth`.
     endpoint_base: NotRequired[str]
     retry_after: NotRequired[int]
@@ -91,14 +99,19 @@ class Server:
         self,
         issuer: str,
         dwk: ServerDwk,
-        signing_key: SigningKey,
+        signing_key: SigningKeys,
         http: httpx.AsyncClient,
         **options: Unpack[ServerOptions],
     ):
         self.identity = Identity(
-            issuer, dwk, signing_key, options.get("previous_keys", ())
+            issuer,
+            dwk,
+            signing_key,
+            options.get("previous_keys", ()),
+            options.get("algorithms", DEFAULT_ALGORITHMS),
         )
         self.issuer = self.identity.issuer
+        self.algorithms = self.identity.algorithms
         self.http = http
         self.discovery = options.get("discovery") or Discovery(http)
         self.endpoint_base = options.get("endpoint_base", self.issuer).rstrip(

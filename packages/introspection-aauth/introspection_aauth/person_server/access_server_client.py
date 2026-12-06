@@ -252,6 +252,7 @@ class AccessServerClient:
                     jwt.AUTH_TOKEN,
                     self._clock(),
                     AuthTokenClaims,
+                    algorithms=self._identity.algorithms,
                 )
             except VerificationError as exc:
                 return Outcome.unreachable(

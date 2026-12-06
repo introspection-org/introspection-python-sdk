@@ -2,7 +2,7 @@
 it, whether every required component is covered, and whether the signature
 holds."""
 
-from collections.abc import Awaitable, Mapping
+from collections.abc import Awaitable, Collection, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 from urllib.parse import urlsplit
@@ -21,7 +21,12 @@ from introspection_aauth.protocol.httpsig.signing import (
     authority,
     content_digest,
 )
-from introspection_aauth.protocol.keys import Jwk, thumbprint
+from introspection_aauth.protocol.keys import (
+    DEFAULT_ALGORITHMS,
+    Jwk,
+    accepted,
+    thumbprint,
+)
 from introspection_aauth.protocol.keys import verify as verify_with
 
 
@@ -162,8 +167,13 @@ async def verify(
     request: SignedRequest,
     now: int,
     resolve: KeyResolver | None = None,
+    algorithms: Collection[str] = DEFAULT_ALGORITHMS,
 ) -> Verified:
-    """Verify `request`'s signature; `resolve` finds a `jwks_uri` key."""
+    """Verify `request`'s signature; `resolve` finds a `jwks_uri` key.
+
+    The algorithm is the key's `alg` (RFC 9421 section 3.3.7: a JOSE
+    algorithm is signalled by the JWK, never by an `alg` signature
+    parameter, which is not read), and must be one of `algorithms`."""
     headers, body = request.headers, request.body
     keys = _dictionary(headers, "signature-key")
     if len(keys) != 1:
@@ -190,6 +200,7 @@ async def verify(
     if now - created > MAX_CLOCK_SKEW_SECONDS:
         raise VerificationError("invalid_signature", "the signature is stale")
     jwk, named = await _key(str(item.value), item.params, resolve)
+    accepted(jwk, algorithms)
     if body:
         for required in ("content-digest", "content-type"):
             if required not in names:
@@ -219,7 +230,7 @@ async def verify(
         raise VerificationError(
             "invalid_signature", "no Signature for the key"
         )
-    if not verify_with(jwk, base.encode(), signature.value):
+    if not verify_with(jwk, base.encode(), signature.value, algorithms):
         raise VerificationError(
             "invalid_signature", "the signature does not verify"
         )

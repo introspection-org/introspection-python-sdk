@@ -81,7 +81,8 @@ from introspection_aauth.protocol.expectations import (
     ResourceTokenExpectation,
 )
 from introspection_aauth.protocol.httpsig import SignedRequest
-from introspection_aauth.protocol.keys import SigningKey, b64url, s256
+from introspection_aauth.protocol.identity import SigningKeys
+from introspection_aauth.protocol.keys import b64url, s256
 from introspection_aauth.protocol.models import Agent, Budget
 from introspection_aauth.protocol.pending import pending
 from introspection_aauth.protocol.server import (
@@ -123,7 +124,7 @@ class PersonServer(Server):
     def __init__(
         self,
         issuer: str,
-        signing_key: SigningKey,
+        signing_key: SigningKeys,
         store: Store,
         *,
         subject_secret: bytes,
@@ -160,6 +161,7 @@ class PersonServer(Server):
             auth_token_endpoint=f"{self.endpoint_base}/token",
             mission_endpoint=f"{self.endpoint_base}/mission",
             claims_supported=["sub", "tenant"],
+            accept_signature_algs=list(self.algorithms),
         )
 
     def access_server_client(self) -> AccessServerClient:
@@ -587,7 +589,11 @@ class PersonServer(Server):
 
     async def _agent(self, request: SignedRequest) -> Agent:
         agent = await verify_agent(
-            request, self.discovery, self._providers, self.clock()
+            request,
+            self.discovery,
+            self._providers,
+            self.clock(),
+            algorithms=self.algorithms,
         )
         if (
             agent.person_server is not None
@@ -738,6 +744,7 @@ class PersonServer(Server):
             resource,
             self.clock(),
             ResourceTokenExpectation(ps=self.issuer, agent_jkt=agent.jkt),
+            algorithms=self.algorithms,
         )
         return rt, mission
 
