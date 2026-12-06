@@ -49,6 +49,10 @@ class PersonServerMetadata(Wire):
     auth_token_endpoint: str
     mission_endpoint: str
     claims_supported: list[str]
+    #: The fully-specified JWS algorithms its verifier accepts, on tokens
+    #: and request signatures alike (`#metadata-documents`); a client may
+    #: read it to choose an algorithm, and must not require it.
+    accept_signature_algs: list[str] | None = None
 
 
 class AccessServerMetadata(Wire):
@@ -58,6 +62,10 @@ class AccessServerMetadata(Wire):
     name: str | None = None
     jwks_uri: str
     auth_token_endpoint: str
+    #: The fully-specified JWS algorithms its verifier accepts, on tokens
+    #: and request signatures alike (`#metadata-documents`); a client may
+    #: read it to choose an algorithm, and must not require it.
+    accept_signature_algs: list[str] | None = None
 
 
 class TokenRequest(Wire):

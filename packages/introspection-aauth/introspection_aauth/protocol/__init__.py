@@ -36,7 +36,7 @@ from introspection_aauth.protocol.expectations import (
     ResourceTokenExpectation,
 )
 from introspection_aauth.protocol.httpsig import SignedRequest, Verified
-from introspection_aauth.protocol.identity import Identity
+from introspection_aauth.protocol.identity import Identity, SigningKeys
 from introspection_aauth.protocol.json import JsonObject, JsonValue
 from introspection_aauth.protocol.keys import (
     Jwk,
@@ -94,6 +94,7 @@ __all__ = [
     "ServerError",
     "SignedRequest",
     "SigningKey",
+    "SigningKeys",
     "Unauthorized",
     "VerificationError",
     "Verified",

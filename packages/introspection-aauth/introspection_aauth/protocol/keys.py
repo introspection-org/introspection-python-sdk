@@ -1,14 +1,18 @@
-"""Keys: signing with Ed25519, verifying Ed25519 and ES256, RFC 7638 thumbprints.
+"""Keys: signing with Ed25519 or ML-DSA-65; verifying those and ES256;
+RFC 7638 thumbprints.
 
-Algorithms are the fully-specified ones (RFC 9864): a JWK's `alg` and a JWS
-header say `Ed25519` or `ES256`, never `EdDSA`.
+Algorithms are the fully-specified ones (RFC 9864, RFC 9964): a JWK's `alg`
+and a JWS header say `Ed25519`, `ES256` or `ML-DSA-65`, never `EdDSA`. An
+ML-DSA key is an `AKP` JWK (RFC 9964): its `alg` is required and names the
+parameter set, and `pub` is the raw public key. The ML-DSA parameter sets
+supported are those in `ml_dsa.PARAMETER_SETS`, today ML-DSA-65 alone.
 """
 
 import base64
 import hashlib
 import json
-from collections.abc import Sequence
-from typing import Self
+from collections.abc import Collection, Sequence
+from typing import Final, Self
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
@@ -22,9 +26,21 @@ from cryptography.hazmat.primitives.asymmetric.utils import (
 )
 from pydantic import BaseModel, ConfigDict
 
+from introspection_aauth.protocol import ml_dsa
 from introspection_aauth.protocol.errors import VerificationError
 
-ALGORITHMS = {"Ed25519": ("OKP", "Ed25519"), "ES256": ("EC", "P-256")}
+ED25519: Final = "Ed25519"
+ES256: Final = "ES256"
+#: Each algorithm this library verifies with, and the `(kty, crv)` of its key.
+ALGORITHMS: dict[str, tuple[str, str | None]] = {
+    ED25519: ("OKP", "Ed25519"),
+    ES256: ("EC", "P-256"),
+    **dict.fromkeys(ml_dsa.PARAMETER_SETS, ("AKP", None)),
+}
+#: What a verifier accepts unless it is told otherwise: every algorithm above.
+DEFAULT_ALGORITHMS: tuple[str, ...] = tuple(ALGORITHMS)
+#: The algorithms a `SigningKey` signs with.
+SIGNING_ALGORITHMS: tuple[str, ...] = (ED25519, *ml_dsa.PARAMETER_SETS)
 
 
 def b64url(data: bytes) -> str:
@@ -36,7 +52,8 @@ def b64url_decode(value: str) -> bytes:
 
 
 class Jwk(BaseModel):
-    """A public JSON Web Key (RFC 7517), as AAuth's keys are: OKP or EC."""
+    """A public JSON Web Key (RFC 7517), as AAuth's keys are: OKP, EC or
+    AKP. A private member (`d`, `priv`) is never read."""
 
     model_config = ConfigDict(frozen=True, extra="ignore")
 
@@ -44,6 +61,8 @@ class Jwk(BaseModel):
     crv: str | None = None
     x: str | None = None
     y: str | None = None
+    #: An AKP key's public key (RFC 9964).
+    pub: str | None = None
     alg: str | None = None
     kid: str | None = None
     use: str | None = None
@@ -63,32 +82,40 @@ def s256(data: bytes) -> str:
 
 
 def thumbprint(jwk: Jwk) -> str:
-    """RFC 7638 thumbprint of an OKP or EC public key: SHA-256 over its
-    required members only, as JSON with sorted keys and no whitespace."""
+    """RFC 7638 thumbprint of an OKP, EC or AKP public key: SHA-256 over its
+    required members only, as JSON with sorted keys and no whitespace. An
+    AKP key's are `alg`, `kty` and `pub` (RFC 9964)."""
+    members: dict[str, str]
     if jwk.kty == "OKP" and jwk.crv and jwk.x:
         members = {"crv": jwk.crv, "kty": jwk.kty, "x": jwk.x}
     elif jwk.kty == "EC" and jwk.crv and jwk.x and jwk.y:
         members = {"crv": jwk.crv, "kty": jwk.kty, "x": jwk.x, "y": jwk.y}
+    elif jwk.kty == "AKP" and jwk.alg and jwk.pub:
+        members = {"alg": jwk.alg, "kty": jwk.kty, "pub": jwk.pub}
     else:
-        raise VerificationError("invalid_key", "not an OKP or EC public key")
+        raise VerificationError(
+            "invalid_key", "not an OKP, EC or AKP public key"
+        )
     canonical = json.dumps(members, separators=(",", ":"), sort_keys=True)
     return s256(canonical.encode())
 
 
 def algorithm(jwk: Jwk) -> str:
     """The key's algorithm: its `alg`, which must match its type, or, with
-    no `alg` (RFC 7800 does not require one), the one its type names."""
+    no `alg` (RFC 7800 does not require one), the one its OKP or EC type
+    names. An AKP key always names its `alg` (RFC 9964)."""
     named = jwk.alg or next(
         (
             alg
             for alg, kind in ALGORITHMS.items()
-            if kind == (jwk.kty, jwk.crv)
+            if kind == (jwk.kty, jwk.crv) and kind[0] != "AKP"
         ),
         None,
     )
     if named is None or named not in ALGORITHMS:
         raise VerificationError(
-            "unsupported_algorithm", "the key is not Ed25519 or ES256"
+            "unsupported_algorithm",
+            f"the key is not {', '.join(ALGORITHMS)}",
         )
     if (jwk.kty, jwk.crv) != ALGORITHMS[named]:
         raise VerificationError(
@@ -97,13 +124,34 @@ def algorithm(jwk: Jwk) -> str:
     return named
 
 
-def verify(jwk: Jwk, data: bytes, signature: bytes) -> bool:
-    """Whether `jwk` made `signature` over `data`."""
+def accepted(jwk: Jwk, algorithms: Collection[str]) -> str:
+    """The key's algorithm, if it is one of `algorithms`; refused otherwise,
+    so the algorithm always comes from the key and never from a message."""
+    alg = algorithm(jwk)
+    if alg not in algorithms:
+        raise VerificationError(
+            "unsupported_algorithm", f"{alg} is not accepted here"
+        )
+    return alg
+
+
+def verify(
+    jwk: Jwk,
+    data: bytes,
+    signature: bytes,
+    algorithms: Collection[str] = DEFAULT_ALGORITHMS,
+) -> bool:
+    """Whether `jwk` made `signature` over `data`, under its own algorithm,
+    which must be one of `algorithms`."""
     try:
-        alg = algorithm(jwk)
+        alg = accepted(jwk, algorithms)
+        if alg in ml_dsa.PARAMETER_SETS:
+            return jwk.pub is not None and ml_dsa.verify(
+                alg, b64url_decode(jwk.pub), data, signature
+            )
         if jwk.x is None:
             return False
-        if alg == "Ed25519":
+        if alg == ED25519:
             Ed25519PublicKey.from_public_bytes(b64url_decode(jwk.x)).verify(
                 signature, data
             )
@@ -125,40 +173,64 @@ def verify(jwk: Jwk, data: bytes, signature: bytes) -> bool:
         return False
 
 
-class SigningKey:
-    """An Ed25519 signing key; its `kid` is its thumbprint."""
+# A type alias, not key material.
+PrivateKey = Ed25519PrivateKey | ml_dsa.MlDsaPrivateKey  # gitleaks:allow
 
-    def __init__(self, private_key: Ed25519PrivateKey):
+
+class SigningKey:
+    """An Ed25519 or ML-DSA-65 signing key; its `kid` is its thumbprint and
+    its `alg` the one it signs JWTs and requests with."""
+
+    def __init__(self, private_key: PrivateKey):
         self._private = private_key
-        raw = private_key.public_key().public_bytes(
-            serialization.Encoding.Raw, serialization.PublicFormat.Raw
-        )
-        self.kid = thumbprint(Jwk(kty="OKP", crv="Ed25519", x=b64url(raw)))
-        self.public_jwk = Jwk(
-            kty="OKP",
-            crv="Ed25519",
-            x=b64url(raw),
-            alg="Ed25519",
-            kid=self.kid,
-            use="sig",
+        if isinstance(private_key, Ed25519PrivateKey):
+            x = b64url(private_key.public_key().public_bytes_raw())
+            self.alg: str = ED25519
+            public = Jwk(kty="OKP", crv="Ed25519", x=x, alg=ED25519)
+        elif isinstance(private_key, ml_dsa.MlDsaPrivateKey):
+            pub = b64url(private_key.public_key().public_bytes_raw())
+            self.alg = ml_dsa.parameter_set(private_key).alg
+            public = Jwk(kty="AKP", alg=self.alg, pub=pub)
+        else:
+            raise TypeError(
+                f"an AAuth signing key is {', '.join(SIGNING_ALGORITHMS)}"
+            )
+        self.kid = thumbprint(public)
+        self.public_jwk = public.model_copy(
+            update={"kid": self.kid, "use": "sig"}
         )
 
     @classmethod
-    def generate(cls) -> Self:
-        return cls(Ed25519PrivateKey.generate())
+    def generate(cls, alg: str = ED25519) -> Self:
+        """A new key: Ed25519 by default, or `alg="ML-DSA-65"`."""
+        if alg in ml_dsa.PARAMETER_SETS:
+            return cls(ml_dsa.generate(alg))
+        if alg == ED25519:
+            return cls(Ed25519PrivateKey.generate())
+        raise ValueError(f"cannot sign with {alg}")
 
     @classmethod
     def from_pem(cls, pem: str | bytes) -> Self:
+        """A PKCS#8 PEM private key: Ed25519 or ML-DSA-65."""
         key = serialization.load_pem_private_key(
             pem.encode() if isinstance(pem, str) else pem, password=None
         )
-        if not isinstance(key, Ed25519PrivateKey):
-            raise ValueError("an AAuth signing key is an Ed25519 PKCS#8 PEM")
+        if not isinstance(key, PrivateKey):
+            raise ValueError(
+                "an AAuth signing key is a PKCS#8 PEM of"
+                f" {', '.join(SIGNING_ALGORITHMS)}"
+            )
         return cls(key)
 
     @classmethod
-    def from_seed(cls, seed: bytes) -> Self:
-        return cls(Ed25519PrivateKey.from_private_bytes(seed))
+    def from_seed(cls, seed: bytes, alg: str = ED25519) -> Self:
+        """A key from its 32-byte seed: Ed25519 by default, or an ML-DSA
+        parameter set's `alg` (the FIPS 204 seed ξ)."""
+        if alg in ml_dsa.PARAMETER_SETS:
+            return cls(ml_dsa.from_seed(alg, seed))
+        if alg == ED25519:
+            return cls(Ed25519PrivateKey.from_private_bytes(seed))
+        raise ValueError(f"cannot sign with {alg}")
 
     def sign(self, data: bytes) -> bytes:
         return self._private.sign(data)

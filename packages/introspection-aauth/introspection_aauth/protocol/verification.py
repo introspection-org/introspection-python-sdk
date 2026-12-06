@@ -1,6 +1,7 @@
 """Verifying what a server is presented: an agent's or a server's signed
 request, and the agent and resource tokens it carries."""
 
+from collections.abc import Collection
 from typing import TypeVar
 
 from introspection_aauth.protocol import httpsig, jwt
@@ -18,7 +19,7 @@ from introspection_aauth.protocol.errors import (
     VerificationError,
 )
 from introspection_aauth.protocol.expectations import ResourceTokenExpectation
-from introspection_aauth.protocol.keys import Jwk
+from introspection_aauth.protocol.keys import DEFAULT_ALGORITHMS, Jwk
 from introspection_aauth.protocol.models import Agent
 
 ClaimsModel = TypeVar("ClaimsModel", bound=Claims)
@@ -28,12 +29,32 @@ ClaimsModel = TypeVar("ClaimsModel", bound=Claims)
 ACCEPT_JWT_SCHEME = {"Accept-Signature-Scheme": "jwt"}
 
 
+def accept_signature_alg(algorithms: Collection[str]) -> dict[str, str]:
+    """How a `401 unsupported_algorithm` names the algorithms accepted
+    (`Accept-Signature-Alg`, an RFC 9651 list of strings)."""
+    return {
+        "Accept-Signature-Alg": ", ".join(f'"{alg}"' for alg in algorithms)
+    }
+
+
+def _hint(
+    exc: VerificationError, algorithms: Collection[str]
+) -> dict[str, str] | None:
+    if exc.code == "unsupported_scheme":
+        return ACCEPT_JWT_SCHEME
+    if exc.code == "unsupported_algorithm":
+        return accept_signature_alg(algorithms)
+    return None
+
+
 async def verify_resource_token(
     token: str,
     discovery: Discovery,
     resource: str,
     now: int,
     expectation: ResourceTokenExpectation,
+    *,
+    algorithms: Collection[str] = DEFAULT_ALGORITHMS,
 ) -> ResourceTokenClaims:
     """A resource token, against its resource's keys (`#resource-token`),
     and what it must say for this server; `400 invalid_resource_token`
@@ -43,7 +64,12 @@ async def verify_resource_token(
             resource,
             RESOURCE_DWK,
             lambda keys: jwt.verify(
-                token, keys, jwt.RESOURCE_TOKEN, now, ResourceTokenClaims
+                token,
+                keys,
+                jwt.RESOURCE_TOKEN,
+                now,
+                ResourceTokenClaims,
+                algorithms=algorithms,
             ),
         )
     except VerificationError as exc:
@@ -59,7 +85,12 @@ async def verify_resource_token(
 
 
 async def verify_agent_token(
-    token: str, discovery: Discovery, providers: set[str], now: int
+    token: str,
+    discovery: Discovery,
+    providers: set[str],
+    now: int,
+    *,
+    algorithms: Collection[str] = DEFAULT_ALGORITHMS,
 ) -> AgentTokenClaims:
     """An agent token from a trusted agent provider (`#agent-token`)."""
     _, unverified = jwt.peek(token)
@@ -72,7 +103,12 @@ async def verify_agent_token(
         provider,
         AGENT_DWK,
         lambda keys: jwt.verify(
-            token, keys, jwt.AGENT_TOKEN, now, AgentTokenClaims
+            token,
+            keys,
+            jwt.AGENT_TOKEN,
+            now,
+            AgentTokenClaims,
+            algorithms=algorithms,
         ),
     )
 
@@ -82,6 +118,8 @@ async def verify_agent(
     discovery: Discovery,
     providers: set[str],
     now: int,
+    *,
+    algorithms: Collection[str] = DEFAULT_ALGORITHMS,
 ) -> Agent:
     """An agent's signed request (`sig=jwt`, its agent token), or a `401`.
     Any other scheme is refused before anything is read or fetched."""
@@ -91,19 +129,18 @@ async def verify_agent(
         )
         if scheme != "jwt":
             raise VerificationError("unsupported_scheme", "sign with sig=jwt")
-        verified = await httpsig.verify(request, now)
+        verified = await httpsig.verify(request, now, algorithms=algorithms)
         if verified.scheme != "jwt" or verified.token is None:
             raise VerificationError("unsupported_scheme", "sign with sig=jwt")
         claims = await verify_agent_token(
-            verified.token, discovery, providers, now
+            verified.token, discovery, providers, now, algorithms=algorithms
         )
         if claims.cnf.thumbprint != verified.thumbprint:
             raise VerificationError(
                 "invalid_signature", "not signed by the token's key"
             )
     except VerificationError as exc:
-        hint = ACCEPT_JWT_SCHEME if exc.code == "unsupported_scheme" else None
-        raise Unauthorized.rejected(exc, hint) from None
+        raise Unauthorized.rejected(exc, _hint(exc, algorithms)) from None
     return Agent(
         id=claims.sub,
         provider=claims.iss.rstrip("/"),
@@ -121,6 +158,8 @@ async def verify_server(
     servers: set[str],
     dwk: str,
     now: int,
+    *,
+    algorithms: Collection[str] = DEFAULT_ALGORITHMS,
 ) -> str:
     """A server's signed request (`sig=jwks_uri` under `dwk`), from one of
     `servers`; only their keys are ever fetched. Its issuer, or a `401`."""
@@ -140,9 +179,9 @@ async def verify_server(
         return await discovery.key(issuer, signed_dwk, kid)
 
     try:
-        verified = await httpsig.verify(request, now, resolve)
+        verified = await httpsig.verify(request, now, resolve, algorithms)
     except VerificationError as exc:
-        raise Unauthorized.rejected(exc) from None
+        raise Unauthorized.rejected(exc, _hint(exc, algorithms)) from None
     if verified.scheme != "jwks_uri" or verified.dwk != dwk:
         raise Unauthorized(
             "unsupported_scheme", f"sign with sig=jwks_uri and {dwk}"
