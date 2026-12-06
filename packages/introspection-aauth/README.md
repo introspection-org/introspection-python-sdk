@@ -15,7 +15,7 @@ pip install 'introspection-aauth[fastapi]' # and FastAPI routers for them
 
 | Module | Holds |
 | --- | --- |
-| `introspection_aauth.protocol` | What both servers share, written once: `AAuthError`, a subclass per AAuth error code (`InvalidRequest`, `InvalidToken`, `InvalidCode`, …), and their problem+json; Ed25519 signing keys (current and previous) and Ed25519/ES256 verification; RFC 9421 signing and verification with `Signature-Key`; AAuth's tokens; discovery of metadata and keys, cached for a bounded time; budgets; and the server plumbing both use: the `Server` base, verifying an agent's or a server's signed request, the `202` pending answer, reading an R3 proposal. |
+| `introspection_aauth.protocol` | What both servers share, written once: `AAuthError`, a subclass per AAuth error code (`InvalidRequest`, `InvalidToken`, `InvalidCode`, …), and their problem+json; Ed25519 and ML-DSA-65 signing keys (current and previous) and Ed25519/ES256/ML-DSA-65 verification; RFC 9421 signing and verification with `Signature-Key`; AAuth's tokens; discovery of metadata and keys, cached for a bounded time; budgets; and the server plumbing both use: the `Server` base, verifying an agent's or a server's signed request, the `202` pending answer, reading an R3 proposal. |
 | `introspection_aauth.person_server` | `PersonServer`, its `Store` and `Directory` protocols, a `MemoryStore`, and `AccessServerClient`, its client for a resource's own Access Server. |
 | `introspection_aauth.access_server` | `AccessServer`, its policy `Verdict`s, its `Store` protocol and a `MemoryStore`. |
 | `introspection_aauth.fastapi` | `person_server_router` and `access_server_router`, and `*_well_known_router` for the documents alone (the `fastapi` extra). Each takes an `APIRouter` of yours for its tags, dependencies, responses or `include_in_schema`. |
@@ -40,7 +40,7 @@ collected once; a second poll is `410 invalid_code`.
 
 ```
 introspection-aauth
-├── cryptography   Ed25519 and ES256, JWK thumbprints, PEM keys
+├── cryptography   Ed25519, ES256 and ML-DSA-65 (>= 48), JWK thumbprints, PEM keys
 ├── http-sfv       RFC 9651 structured fields: Signature-Input, Signature, Signature-Key, AAuth-Requirement
 ├── httpx2         discovery, federation and R3 fetches
 ├── pydantic       models and request bodies
@@ -48,8 +48,9 @@ introspection-aauth
 ```
 
 JWS is done here, on `cryptography`: AAuth's tokens use fully-specified
-algorithms (`alg: Ed25519`, RFC 9864), and every claim check is the
-protocol's own, so a JWT library would add nothing but a dependency.
+algorithms (`alg: Ed25519`, RFC 9864; `ML-DSA-65`, RFC 9964), and every
+claim check is the protocol's own, so a JWT library would add nothing but a
+dependency.
 
 ## A Person Server
 
@@ -88,6 +89,67 @@ await person_server.decide(
 `subject_secret` is separate from the signing key, so rotating the key
 changes no one's identifier. Pass `previous_keys` to keep a rotated key
 published until what it signed has expired.
+
+## Signing algorithms
+
+Ed25519 is the default, and nothing changes unless you configure otherwise.
+A server can also sign with ML-DSA-65 (FIPS 204, as JOSE uses it per
+RFC 9964). Only ML-DSA-65 is supported for now: not ML-DSA-44 or ML-DSA-87.
+
+```python
+from introspection_aauth.protocol import SigningKey
+
+ml_dsa = SigningKey.from_pem(open("ps-ml-dsa-65.pem").read())  # PKCS#8
+ed25519 = SigningKey.from_pem(open("ps.pem").read())
+
+person_server = PersonServer(
+    "https://ps.example",
+    [ml_dsa, ed25519],  # the first signs; every one is published
+    MemoryStore(),
+    ...,
+    algorithms=["Ed25519", "ES256", "ML-DSA-65"],  # the default
+)
+```
+
+- `signing_key` is one `SigningKey` or a list of them. The first signs every
+  token the server issues and every request it signs (`sig=jwks_uri`); all
+  of them, and any `previous_keys`, are in its JWKS. `AccessServer` takes the
+  same.
+- `SigningKey.from_pem` reads an Ed25519 or ML-DSA-65 PKCS#8 PEM;
+  `SigningKey.generate(alg)` and `SigningKey.from_seed(seed, alg)` take
+  `"Ed25519"` (the default) or `"ML-DSA-65"`. `key.alg` says which.
+- An ML-DSA key is published as an `AKP` JWK: `{"kty": "AKP", "alg":
+  "ML-DSA-65", "pub": ..., "kid": ..., "use": "sig"}`, `pub` the raw public
+  key in base64url, never `priv`. Its `kid` is its RFC 7638 thumbprint over
+  `alg`, `kty` and `pub`, the members RFC 9964 names, as an Ed25519 key's is
+  over `crv`, `kty` and `x`.
+- `algorithms` (a server option) is what it accepts, on the tokens it
+  verifies and on RFC 9421 request signatures alike: a subset of `Ed25519`,
+  `ES256` and `ML-DSA-65`, all three by default, and it must include what
+  the server signs with. `none`, the HS algorithms, `EdDSA` and
+  anything else are refused, both here and in a token.
+- The algorithm always comes from the key: a JWT's `alg` must be the
+  algorithm of the key its `kid` names (an `ML-DSA-65` header against an OKP
+  key, or `Ed25519` against an AKP key, does not verify), and an RFC 9421
+  signature's algorithm is its key's `alg` (RFC 9421 section 3.3.7); an
+  `alg` signature parameter is never read. So an agent may sign with an
+  ML-DSA key in its token's `cnf`, and a server with an ML-DSA key in its
+  JWKS.
+- A `401` for an algorithm the server does not accept names the ones it
+  does in `Accept-Signature-Alg`.
+- Both servers' metadata carry what they accept in `accept_signature_algs`,
+  the draft's member (`#metadata-documents`): one list covering tokens and
+  request signatures at every endpoint. What a server signs with is each
+  key's `alg` in its JWKS. A client may read the list to choose an
+  algorithm; it must not require it, since an older server publishes none.
+
+ML-DSA-65 signatures are large: 3,309 bytes, against Ed25519's 64, and an
+ML-DSA-65 `cnf` key is 1,952 bytes. A request whose `Signature-Key` carries
+an ML-DSA-65-signed agent token bound to an ML-DSA-65 key has signature
+headers of about 13 KB, against 1 KB for Ed25519; check what your proxies
+and servers allow.
+A server that signs requests with ML-DSA is understood only by servers that
+accept it, so keep Ed25519 primary until the servers you federate with do.
 
 ## An Access Server
 
