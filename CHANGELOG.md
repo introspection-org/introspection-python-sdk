@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.58.0](https://github.com/introspection-org/introspection-python-sdk/compare/v0.57.1...v0.58.0) (2026-12-06)
+
+
+### Features
+
+* **aauth:** sign and verify with ML-DSA-65 beside Ed25519 ([#359](https://github.com/introspection-org/introspection-python-sdk/issues/359)) ([389b5d8](https://github.com/introspection-org/introspection-python-sdk/commit/389b5d8134da80e9f4a5d4d4add5b232c7e968bd))
+
 ## [0.57.1](https://github.com/introspection-org/introspection-python-sdk/compare/v0.57.0...v0.57.1) (2026-12-05)
 
 
