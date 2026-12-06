@@ -471,16 +471,16 @@ def test_02_application(world: World) -> None:
     apps.secrets.delete(w.application.id, first.id)
     assert second.id != first.id
 
-    # Signing keys: the application is created holding one, and a second
-    # is added and revoked.
-    keys = apps.keys.list(w.application.id)
-    assert len(keys) == 1, "an application starts with one signing key"
+    # A signing key: added on demand, listed, and revoked. An application
+    # need not start with one; linking an endpoint installs one when needed.
+    before = {k.id for k in apps.keys.list(w.application.id)}
     key = apps.keys.create(w.application.id)
-    assert {k.id for k in apps.keys.list(w.application.id)} == {
-        keys[0].id,
-        key.id,
+    assert key.public_key
+    assert {k.id for k in apps.keys.list(w.application.id)} == before | {
+        key.id
     }
     apps.keys.delete(w.application.id, key.id)
+    assert {k.id for k in apps.keys.list(w.application.id)} == before
 
     # A service account signs nobody in, so it refuses an identity
     # provider; a federated application takes one, checked by its issuer.
