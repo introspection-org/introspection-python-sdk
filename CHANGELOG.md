@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.58.1](https://github.com/introspection-org/introspection-python-sdk/compare/v0.58.0...v0.58.1) (2026-12-06)
+
+
+### Miscellaneous Chores
+
+* release 0.58.1 with the walk that adds its own signing key ([#362](https://github.com/introspection-org/introspection-python-sdk/issues/362)) ([1f3ca26](https://github.com/introspection-org/introspection-python-sdk/commit/1f3ca26071fe9c165adf492e7fa6f1ece7e531a3))
+
 ## [0.58.0](https://github.com/introspection-org/introspection-python-sdk/compare/v0.57.1...v0.58.0) (2026-12-06)
 
 
