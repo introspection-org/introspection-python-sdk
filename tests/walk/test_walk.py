@@ -473,6 +473,8 @@ def test_02_application(world: World) -> None:
 
     # A signing key: added on demand, listed, and revoked. An application
     # need not start with one; linking an endpoint installs one when needed.
+    # The control plane gates its releases on this walk as released, so it
+    # holds whether or not the server installs a key on creation.
     before = {k.id for k in apps.keys.list(w.application.id)}
     key = apps.keys.create(w.application.id)
     assert key.public_key
