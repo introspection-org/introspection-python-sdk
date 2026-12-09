@@ -5,6 +5,7 @@ import base64
 import json
 import time
 from pathlib import Path
+from typing import TypedDict
 
 import http_sfv
 import httpx2 as httpx
@@ -31,12 +32,14 @@ from introspection_aauth.protocol.claims import (
     PersonTokenClaims,
 )
 from introspection_aauth.protocol.keys import (
+    ED25519,
     Jwk,
     b64url,
     b64url_decode,
     thumbprint,
     verify,
 )
+from introspection_aauth.protocol.ml_dsa import ML_DSA_65
 
 from .world import forge
 
@@ -45,8 +48,36 @@ VECTORS = json.loads(
 )
 
 
-def vector_key() -> SigningKey:
-    return SigningKey.from_seed(b64url_decode(VECTORS["seed"]))
+#: Each key's vectors: Ed25519's at the top level, ML-DSA-65's nested.
+VECTOR_SETS = {
+    ED25519: VECTORS,
+    ML_DSA_65: VECTORS["ml_dsa_65"],
+}
+
+
+def vector_key(alg: str = ED25519) -> SigningKey:
+    return SigningKey.from_seed(b64url_decode(VECTOR_SETS[alg]["seed"]), alg)
+
+
+class VectorCase(TypedDict):
+    method: str
+    url: str
+    body: str | None
+    headers: dict[str, str]
+
+
+def signed_request(
+    case: VectorCase,
+    headers: dict[str, str] | None = None,
+    body: str | None = None,
+) -> httpsig.SignedRequest:
+    sent = body if body is not None else case["body"]
+    return httpsig.SignedRequest(
+        case["method"],
+        case["url"],
+        headers if headers is not None else case["headers"],
+        sent.encode() if sent else None,
+    )
 
 
 def test_what_this_package_signs_is_what_hellocoop_verified():
@@ -63,17 +94,50 @@ def test_what_this_package_signs_is_what_hellocoop_verified():
         assert signed == case["headers"], case["url"]
 
 
-async def test_what_hellocoop_signed_verifies_here():
-    for case in VECTORS["signed_by_hellocoop"]:
-        request = httpsig.SignedRequest(
+async def test_what_this_package_signs_with_ml_dsa_is_what_hellocoop_verified():
+    """ML-DSA-65 signatures are randomized, so every header but the
+    signature must match, and the signature httpsig verified must verify."""
+    vectors = VECTOR_SETS[ML_DSA_65]
+    for case in vectors["signed_here_verified_by_hellocoop"]:
+        signed = httpsig.sign(
+            vector_key(ML_DSA_65),
+            httpsig.jwt_key(vectors["jwt"]),
             case["method"],
             case["url"],
-            case["headers"],
-            case["body"].encode() if case["body"] else None,
+            body=case["body"].encode() if case["body"] else None,
+            content_type=case.get("content_type") or "application/json",
+            created=VECTORS["created"],
         )
-        verified = await httpsig.verify(request, VECTORS["created"])
-        assert verified.thumbprint == vector_key().kid
-        assert verified.token == VECTORS["jwt"]
+        expected = case["headers"]
+        assert signed.keys() == expected.keys(), case["url"]
+        assert {k: v for k, v in signed.items() if k != "signature"} == {
+            k: v for k, v in expected.items() if k != "signature"
+        }, case["url"]
+        for headers in (signed, expected):
+            verified = await httpsig.verify(
+                signed_request(case, headers), VECTORS["created"]
+            )
+            assert verified.thumbprint == vector_key(ML_DSA_65).kid
+
+
+@pytest.mark.parametrize("alg", [ED25519, ML_DSA_65])
+async def test_what_hellocoop_signed_verifies_here(alg: str):
+    vectors = VECTOR_SETS[alg]
+    for case in vectors["signed_by_hellocoop"]:
+        verified = await httpsig.verify(
+            signed_request(case), VECTORS["created"]
+        )
+        assert verified.thumbprint == vector_key(alg).kid
+        assert verified.token == vectors["jwt"]
+
+
+async def test_a_tampered_ml_dsa_vector_does_not_verify():
+    case = VECTOR_SETS[ML_DSA_65]["signed_by_hellocoop"][0]
+    with pytest.raises(VerificationError):
+        await httpsig.verify(
+            signed_request(case, body='{"description":"Perth"}'),
+            VECTORS["created"],
+        )
 
 
 def test_what_this_package_signs_verifies_under_the_data_planes_verifier():
