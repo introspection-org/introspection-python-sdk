@@ -1,0 +1,15 @@
+{
+  "name": "hellocoop-vectors",
+  "private": true,
+  "type": "module",
+  "description": "Regenerates ../hellocoop.json with the pinned @hellocoop/httpsig",
+  "scripts": {
+    "generate": "node generate.mjs"
+  },
+  "engines": {
+    "node": ">=24.7"
+  },
+  "dependencies": {
+    "@hellocoop/httpsig": "2.8.0"
+  }
+}
