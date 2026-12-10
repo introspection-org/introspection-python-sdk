@@ -388,7 +388,7 @@ def test_02_application(world: World) -> None:
             ],
             "client_id": "[redacted]",
             "agent_member_id": "[uuid]",
-            "assertion_profile": None,
+            "assertion_profile": "typed",
             "allowed_grants": ["client_credentials"],
             "last_used_at": None,
             "revoked_at": None,
