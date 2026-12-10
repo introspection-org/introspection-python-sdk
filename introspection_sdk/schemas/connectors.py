@@ -260,10 +260,6 @@ class ConnectorUpdateRequest(ApiModel):
     status: ConnectorStatus | None = None
     metadata: dict[str, Any] | None = None
     webhook_url: str | None = None
-    assertion_algorithm: str | None = None
-    """Algorithm the connector's assertions are signed with (``ES256``,
-    ``ES384``, ``ES512`` or ``ML-DSA-65``); ``None`` signs with the
-    application's newest key."""
     policy_entities: list[PolicyEntity] | None = None
     """Replaces the connector's Cedar entities; ``None`` leaves them
     untouched."""

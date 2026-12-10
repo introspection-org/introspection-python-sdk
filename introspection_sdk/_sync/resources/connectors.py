@@ -113,7 +113,6 @@ def _update_body(
     metadata: dict[str, Any] | None,
     webhook_url: str | None,
     policy_entities: list[PolicyEntity | dict[str, Any]] | None,
-    assertion_algorithm: str | None,
     client_secret: str | None,
     signing_secret: str | None,
 ) -> dict[str, Any]:
@@ -129,7 +128,6 @@ def _update_body(
             "metadata": metadata,
             "webhook_url": webhook_url,
             "policy_entities": policy_entities,
-            "assertion_algorithm": assertion_algorithm,
             "client_secret": client_secret,
             "signing_secret": signing_secret,
         }
@@ -448,7 +446,6 @@ class Connectors:
         webhook_url: str | None = None,
         policy_entities: builtins.list[PolicyEntity | dict[str, Any]]
         | None = None,
-        assertion_algorithm: str | None = None,
         client_secret: str | None = None,
         signing_secret: str | None = None,
     ) -> Connector:
@@ -470,7 +467,6 @@ class Connectors:
                 metadata=metadata,
                 webhook_url=webhook_url,
                 policy_entities=policy_entities,
-                assertion_algorithm=assertion_algorithm,
                 client_secret=client_secret,
                 signing_secret=signing_secret,
             ),

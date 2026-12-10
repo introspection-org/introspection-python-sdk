@@ -251,15 +251,3 @@ def test_connector_create_sends_the_assertion_algorithm(fake_api: FakeAPI):
         "assertion_algorithm": "ES384",
         "api_hosts": ["api.example.com"],
     }
-
-
-def test_connector_update_sends_only_the_assertion_algorithm(
-    fake_api: FakeAPI,
-):
-    fake_api.add("PATCH", CONNECTOR_PATH, json_body=connector_payload())
-
-    Connectors(fake_api.client()).update(
-        UUID(CONNECTOR_ID), assertion_algorithm="ES512"
-    )
-
-    assert fake_api.last_request.json() == {"assertion_algorithm": "ES512"}
