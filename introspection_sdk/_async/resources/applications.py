@@ -20,12 +20,14 @@ from introspection_sdk.schemas.applications import (
     ApplicationCreateRequest,
     ApplicationIdp,
     ApplicationIdpCreateRequest,
+    ApplicationIdpGrantProfile,
     ApplicationIdpProvider,
     ApplicationKey,
     ApplicationSecret,
     ApplicationSecretCreateRequest,
     ApplicationType,
     ApplicationUpdateRequest,
+    AssertionProfile,
 )
 from introspection_sdk.schemas.lanes import Environment
 from introspection_sdk.schemas.pagination import Paginated
@@ -65,9 +67,18 @@ class AsyncApplicationIdps(_AsyncResource):
         client_secret: str | SecretStr | None = None,
         scopes: builtins.list[str] | None = None,
         audience_client_id: str | None = None,
+        grant_profile: ApplicationIdpGrantProfile | str | None = None,
+        tenant_claim: str | None = None,
+        tenant_value: str | None = None,
+        required_claims: dict[str, str] | None = None,
     ) -> ApplicationIdp:
         """Attach an identity provider (``idp_provider`` defaults to
-        ``generic``). ``client_secret`` is write-only."""
+        ``generic``). ``client_secret`` is write-only.
+
+        ``grant_profile="wag"`` registers a workload issuer whose Workload
+        Authorization Grants the Application accepts; ``tenant_claim`` /
+        ``tenant_value`` (set together) and ``required_claims`` apply to
+        that registration only."""
         body = _body(
             ApplicationIdpCreateRequest,
             {
@@ -77,6 +88,10 @@ class AsyncApplicationIdps(_AsyncResource):
                 "client_secret": client_secret,
                 "scopes": scopes,
                 "audience_client_id": audience_client_id,
+                "grant_profile": grant_profile,
+                "tenant_claim": tenant_claim,
+                "tenant_value": tenant_value,
+                "required_claims": required_claims,
             },
         )
         return await self._call(
@@ -242,8 +257,11 @@ class AsyncApplications(_AsyncResource):
         allowed_origins: builtins.list[str] | None = None,
         allowed_scopes: builtins.list[str] | None = None,
         agent_member_id: UUID | None = None,
+        assertion_profile: AssertionProfile | str | None = None,
     ) -> Application:
-        """Only given fields change; a list replaces the whole value."""
+        """Only given fields change; a list replaces the whole value.
+        ``assertion_profile="typed"`` is a one-way opt-in to typed
+        jwt-bearer assertions."""
         body = _body(
             ApplicationUpdateRequest,
             {
@@ -252,6 +270,7 @@ class AsyncApplications(_AsyncResource):
                 "allowed_origins": allowed_origins,
                 "allowed_scopes": allowed_scopes,
                 "agent_member_id": agent_member_id,
+                "assertion_profile": assertion_profile,
             },
         )
         return await self._call(

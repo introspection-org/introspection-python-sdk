@@ -37,6 +37,9 @@ class ConnectorAuthMode(StrEnum):
     FEDERATED_EXCHANGE = "federated_exchange"
     PERSON_AUTHORIZED = "person_authorized"
     AAUTH = "aauth"
+    WORKLOAD_GRANT = "workload_grant"
+    """The runtime presents a Workload Authorization Grant at the
+    provider's authorization server."""
 
 
 class WebhookSecretType(StrEnum):
@@ -183,6 +186,10 @@ class Connector(ApiModel):
     person_server_url: str | None = None
     application_id: UUID | None = None
     assertion_audience: str | None = None
+    assertion_algorithm: str | None = None
+    """Algorithm the connector's assertions are signed with (``ES256``,
+    ``ES384``, ``ES512`` or ``ML-DSA-65``); ``None`` signs with the
+    application's newest key."""
     policy_entities: list[PolicyEntity] | None = None
     webhook_url: str | None = None
     status: ConnectorStatus = ConnectorStatus.PENDING
@@ -228,6 +235,10 @@ class ConnectorCreateRequest(ApiModel):
     for ``aauth``, together with ``application_id``."""
     application_id: UUID | None = None
     assertion_audience: str | None = None
+    assertion_algorithm: str | None = None
+    """Algorithm the connector's assertions are signed with (``ES256``,
+    ``ES384``, ``ES512`` or ``ML-DSA-65``); ``None`` signs with the
+    application's newest key."""
     policy_entities: list[PolicyEntity] | None = None
     """Cedar entities the egress policy gate adds to this connector's
     requests."""
@@ -249,6 +260,10 @@ class ConnectorUpdateRequest(ApiModel):
     status: ConnectorStatus | None = None
     metadata: dict[str, Any] | None = None
     webhook_url: str | None = None
+    assertion_algorithm: str | None = None
+    """Algorithm the connector's assertions are signed with (``ES256``,
+    ``ES384``, ``ES512`` or ``ML-DSA-65``); ``None`` signs with the
+    application's newest key."""
     policy_entities: list[PolicyEntity] | None = None
     """Replaces the connector's Cedar entities; ``None`` leaves them
     untouched."""
