@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.59.0](https://github.com/introspection-org/introspection-python-sdk/compare/v0.58.1...v0.59.0) (2026-12-11)
+
+
+### Features
+
+* model the Workload Authorization Grant fields ([#368](https://github.com/introspection-org/introspection-python-sdk/issues/368)) ([5dda786](https://github.com/introspection-org/introspection-python-sdk/commit/5dda786a0ee0fce6df9cdf98f93a58c9395b53c4))
+
 ## [0.58.1](https://github.com/introspection-org/introspection-python-sdk/compare/v0.58.0...v0.58.1) (2026-12-06)
 
 
