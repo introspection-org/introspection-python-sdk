@@ -11,9 +11,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from introspection_sdk.schemas._secrets import WireSecret
 from introspection_sdk.schemas.lanes import Environment
@@ -42,6 +43,19 @@ class ApplicationGrant(StrEnum):
     EMAIL_CODE = "email_code"
 
 
+class AssertionProfile(StrEnum):
+    """How an Application reads the jwt-bearer assertions presented to it."""
+
+    TYPED = "typed"
+    """Route each assertion on its JOSE ``typ``; an ID-JAG without
+    ``typ: oauth-id-jag+jwt`` is refused."""
+
+
+OpenAssertionProfile = Annotated[
+    AssertionProfile | str, Field(union_mode="left_to_right")
+]
+
+
 class Application(_ApiModel):
     """An OAuth client registered in a project."""
 
@@ -58,6 +72,8 @@ class Application(_ApiModel):
     allowed_scopes: list[str] = []
     client_id: str
     agent_member_id: UUID | None = None
+    assertion_profile: OpenAssertionProfile | None = None
+    """``typed``, or ``None`` for an untyped (legacy) Application."""
     allowed_grants: list[ApplicationGrant] = []
     last_used_at: datetime | None = None
     revoked_at: datetime | None = None
@@ -85,6 +101,9 @@ class ApplicationUpdateRequest(_Request):
     allowed_origins: list[str] | None = None
     allowed_scopes: list[str] | None = None
     agent_member_id: UUID | None = None
+    assertion_profile: AssertionProfile | None = None
+    """Opt into typed jwt-bearer assertions. One-way: a typed Application
+    never returns to untyped."""
 
 
 class ApplicationIdpProvider(StrEnum):
@@ -100,6 +119,19 @@ class ApplicationIdpStatus(StrEnum):
     PENDING = "pending"
     ACTIVE = "active"
     FAILED = "failed"
+
+
+class ApplicationIdpGrantProfile(StrEnum):
+    """What an identity provider's assertions are accepted for."""
+
+    WAG = "wag"
+    """A workload issuer whose Workload Authorization Grants the
+    Application accepts."""
+
+
+OpenApplicationIdpGrantProfile = Annotated[
+    ApplicationIdpGrantProfile | str, Field(union_mode="left_to_right")
+]
 
 
 class ApplicationIdp(_ApiModel):
@@ -118,6 +150,15 @@ class ApplicationIdp(_ApiModel):
     external_org_id: str | None = None
     external_idp_id: str | None = None
     audience_client_id: str | None = None
+    grant_profile: OpenApplicationIdpGrantProfile | None = None
+    """``wag``, or ``None`` for end-user federation."""
+    tenant_claim: str | None = None
+    """For a platform issuer shared across its customers: the claim a WAG
+    must carry, set together with ``tenant_value``."""
+    tenant_value: str | None = None
+    """The value ``tenant_claim`` must hold."""
+    required_claims: dict[str, str] | None = None
+    """Further claims a WAG must carry, each with its exact value."""
     status: ApplicationIdpStatus = ApplicationIdpStatus.PENDING
     error_message: str | None = None
     disabled_at: datetime | None = None
@@ -135,6 +176,15 @@ class ApplicationIdpCreateRequest(_Request):
     client_secret: WireSecret | None = None
     scopes: list[str] | None = None
     audience_client_id: str | None = None
+    grant_profile: ApplicationIdpGrantProfile | None = None
+    """``wag``; omitted registers end-user federation."""
+    tenant_claim: str | None = None
+    """For a platform issuer shared across its customers: the claim a WAG
+    must carry, set together with ``tenant_value``."""
+    tenant_value: str | None = None
+    """The value ``tenant_claim`` must hold."""
+    required_claims: dict[str, str] | None = None
+    """Further claims a WAG must carry, each with its exact value."""
 
 
 class ApplicationSecretStatus(StrEnum):
@@ -190,6 +240,7 @@ __all__ = [
     "ApplicationGrant",
     "ApplicationIdp",
     "ApplicationIdpCreateRequest",
+    "ApplicationIdpGrantProfile",
     "ApplicationIdpProvider",
     "ApplicationIdpStatus",
     "ApplicationKey",
@@ -198,4 +249,7 @@ __all__ = [
     "ApplicationSecretStatus",
     "ApplicationType",
     "ApplicationUpdateRequest",
+    "AssertionProfile",
+    "OpenApplicationIdpGrantProfile",
+    "OpenAssertionProfile",
 ]

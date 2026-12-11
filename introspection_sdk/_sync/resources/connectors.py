@@ -69,6 +69,7 @@ def _create_body(
     person_server_url: str | None,
     application_id: UUID | None,
     assertion_audience: str | None,
+    assertion_algorithm: str | None,
     policy_entities: list[PolicyEntity | dict[str, Any]] | None,
     webhook_url: str | None,
 ) -> dict[str, Any]:
@@ -95,6 +96,7 @@ def _create_body(
             "person_server_url": person_server_url,
             "application_id": application_id,
             "assertion_audience": assertion_audience,
+            "assertion_algorithm": assertion_algorithm,
             "policy_entities": policy_entities,
             "webhook_url": webhook_url,
         }
@@ -303,6 +305,7 @@ class Connectors:
         person_server_url: str | None = None,
         application_id: UUID | None = None,
         assertion_audience: str | None = None,
+        assertion_algorithm: str | None = None,
         policy_entities: builtins.list[PolicyEntity | dict[str, Any]]
         | None = None,
         webhook_url: str | None = None,
@@ -323,7 +326,10 @@ class Connectors:
         — its Pipedream Connect project id (``proj_...``). An ``aauth``
         connector requires ``person_server_url`` and ``application_id``;
         ``policy_entities`` are the Cedar entities the egress policy gate
-        adds to its requests.
+        adds to its requests. A ``workload_grant`` connector names the
+        provider authorization server's issuer as ``assertion_audience``;
+        ``assertion_algorithm`` pins the algorithm its assertions are
+        signed with (``ES256``, ``ES384``, ``ES512`` or ``ML-DSA-65``).
 
         A ``webhook`` connector (``provider="webhook"``,
         ``auth_mode="static"``) is inbound only: the customer's systems
@@ -355,6 +361,7 @@ class Connectors:
                 person_server_url=person_server_url,
                 application_id=application_id,
                 assertion_audience=assertion_audience,
+                assertion_algorithm=assertion_algorithm,
                 policy_entities=policy_entities,
                 webhook_url=webhook_url,
             ),
