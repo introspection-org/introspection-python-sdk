@@ -167,6 +167,44 @@ was the reference design (its supervised loop and its per-message
 dependency, since both import `torch`. Not mapped: DPO and RL (both need a
 custom loss computed client-side in `torch`), and checkpoint and resume.
 
+### Stages
+
+`train_stages` runs `train` and `train_dpo` in order in one provider session,
+so a DPO stage after SFT starts from the SFT weights and takes them as its
+reference. Rows split by `rejected`: SFT trains on rows without one when a DPO
+stage follows, DPO on rows with one. Each earlier stage saves its weights as
+`stage-<n>`, the last as `final`, and steps are numbered across stages.
+
+```python
+from introspection_transform.trainer import (
+    Stage,
+    TinkerAdapter,
+    generation_stop_tokens,
+    train_stages,
+)
+
+run = train_stages(
+    rows,                         # your posts as replies, any pairs beside them
+    TinkerAdapter(),
+    tokenizer,
+    [
+        Stage(method="sft", epochs=2),
+        Stage(method="dpo", rejected="base", beta=0.07, learning_rate=1.5e-5),
+    ],
+    base_model="thinkingmachines/Inkling-2-Mini:peft:65536:free",
+    training_id="voice-1",
+    lora_rank=32,
+    stop_tokens=generation_stop_tokens(tokenizer),
+    sampler=TinkerAdapter(),
+)
+```
+
+`rejected="base"` also pairs every row without `rejected` against the base
+model's own reply to its prompt, sampled once before the session opens: the
+row's reply is preferred, so DPO moves the model away from its default where
+real writing says it should. A reply that echoes the row's, or does not end, is
+dropped.
+
 ### Baseten Loops
 
 `BasetenAdapter(service=None, scope=None)` trains on
