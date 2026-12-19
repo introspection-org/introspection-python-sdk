@@ -146,3 +146,25 @@ def test_base_replies_need_a_sampler_and_only_dpo_takes_them() -> None:
         Stage(method="sft", rejected="base")
     with pytest.raises(ValueError, match="at least one stage"):
         run(FakePreferenceAdapter(), [row("a", "x")], [])
+
+
+def test_a_dpo_stage_on_policy_replies_samples_the_stage_befores_weights() -> (
+    None
+):
+    adapter = FakePreferenceAdapter()
+    sampler = FakeBaseSampler(["...", "x"])
+
+    result = run(
+        adapter,
+        [row("a", "i fix bikes"), row("b", "x")],
+        [
+            Stage(method="sft", max_steps=1),
+            Stage(method="dpo", max_steps=1, rejected="policy"),
+        ],
+        sampler=sampler,
+    )
+
+    # The SFT stage's saved weights answer, as the DPO stage starts; a reply
+    # that runs on is kept, since it is the failure the pair teaches.
+    assert sampler.calls == [("open", result.stages[0].path), ("close",)]
+    assert (result.policy_pairs, result.base_pairs) == (1, 0)

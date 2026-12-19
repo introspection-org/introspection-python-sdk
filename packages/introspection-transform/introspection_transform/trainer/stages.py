@@ -31,9 +31,10 @@ BASE_REPLY_MAX_TOKENS = 1024
 class Stage(BaseModel):
     """One method a training runs, continuing the weights the stage before left.
 
-    ``rejected="base"`` (DPO only) also pairs each row without ``rejected``
-    against the base model's own reply to its prompt, sampled once before
-    training: the preferred side is the row's reply, as written.
+    ``rejected`` (DPO only) also pairs each row without ``rejected`` against
+    a sampled reply to its prompt, the row's own reply preferred: ``"base"``,
+    the base model's, sampled once before training; ``"policy"``, the weights
+    the stage starts from, sampled as it starts (on-policy DPO).
     """
 
     method: Literal["sft", "dpo"]
@@ -42,7 +43,7 @@ class Stage(BaseModel):
     batch_size: int | None = Field(None, ge=1)
     learning_rate: float | None = Field(None, gt=0)
     beta: float = Field(0.1, gt=0)
-    rejected: Literal["base"] | None = None
+    rejected: Literal["base", "policy"] | None = None
 
     @model_validator(mode="after")
     def _rejected_needs_dpo(self) -> Stage:
@@ -65,6 +66,8 @@ class StagedRun(TrainingRun):
     stages: list[StageRun]
     base_pairs: int = 0
     """Pairs made from the base model's replies, before training."""
+    policy_pairs: int = 0
+    """Pairs made from the policy's replies, as the stages that take them start."""
 
 
 def is_pair(row: Mapping[str, Any]) -> bool:
@@ -97,6 +100,38 @@ def base_pairs(
     A reply that is empty, does not end within ``max_tokens``, or is the
     row's own is dropped, since it teaches nothing.
     """
+    return reply_pairs(
+        rows,
+        sampler,
+        tokenizer,
+        base_model=base_model,
+        stop_tokens=stop_tokens,
+        training_id=training_id,
+        lora_rank=lora_rank,
+        max_tokens=max_tokens,
+    )
+
+
+def reply_pairs(
+    rows: Sequence[Mapping[str, Any]],
+    sampler: SamplingAdapter[Any],
+    tokenizer: ChatTokenizer,
+    *,
+    base_model: str,
+    stop_tokens: Sequence[int],
+    model: str | None = None,
+    keep_unfinished: bool = False,
+    training_id: str = "",
+    lora_rank: int = 8,
+    max_tokens: int = BASE_REPLY_MAX_TOKENS,
+) -> list[dict[str, Any]]:
+    """Each row without ``rejected``, paired against ``model``'s reply (the
+    base model's when None).
+
+    An empty reply, or the row's own, teaches nothing and is dropped; so is
+    one that does not end within ``max_tokens``, unless ``keep_unfinished``:
+    a policy that runs on is the failure its pairs are there to teach.
+    """
     plain = [row for row in rows if not is_pair(row)]
     if not plain:
         return []
@@ -105,6 +140,7 @@ def base_pairs(
         sampler,
         tokenizer,
         base_model=base_model,
+        model=model,
         stop_tokens=stop_tokens,
         training_id=training_id,
         lora_rank=lora_rank,
@@ -116,7 +152,7 @@ def base_pairs(
             "rejected": [{"role": "assistant", "content": prediction.text}],
         }
         for prediction in predictions
-        if prediction.clean
+        if (prediction.clean or keep_unfinished)
         and prediction.text.strip()
         and prediction.text.strip() != (prediction.reference or "").strip()
     ]
@@ -203,30 +239,35 @@ def train_stages(
     reference. A stage's ``batch_size`` and ``learning_rate`` default to its
     method's. Steps, and the held-out losses, are numbered across stages.
     The session is closed once, after the last stage, or as failed when a
-    stage raised. A stage with ``rejected="base"`` needs ``sampler``, which
-    samples the base model on every row and held-out row without ``rejected``
-    before the session opens (:func:`base_pairs`).
+    stage raised. A stage with ``rejected`` needs ``sampler``: with
+    ``"base"`` it samples the base model on every row and held-out row
+    without ``rejected`` before the session opens (:func:`base_pairs`); with
+    ``"policy"``, the weights the stage before saved, as the stage starts
+    (:func:`reply_pairs`).
 
     Raises:
         ValueError: no stages; a stage has no rows to train on; or a stage
-            samples the base model and ``sampler`` is missing.
+            samples a model and ``sampler`` is missing.
     """
     if not stages:
         raise ValueError("a training needs at least one stage")
     rows, eval_rows = list(rows), list(eval_rows)
     counts = (len(rows), len(eval_rows))
-    made = 0
+    made = policy_made = 0
+    settings: dict[str, Any] = {
+        "base_model": base_model,
+        "stop_tokens": stop_tokens,
+        "training_id": training_id,
+        "lora_rank": lora_rank,
+    }
+    if any(stage.rejected for stage in stages) and (
+        sampler is None or stop_tokens is None
+    ):
+        raise ValueError(
+            "a stage with rejected needs a sampler and stop_tokens"
+        )
     if any(stage.rejected == "base" for stage in stages):
-        if sampler is None or stop_tokens is None:
-            raise ValueError(
-                "a stage with rejected='base' needs a sampler and stop_tokens"
-            )
-        settings: dict[str, Any] = {
-            "base_model": base_model,
-            "stop_tokens": stop_tokens,
-            "training_id": training_id,
-            "lora_rank": lora_rank,
-        }
+        assert sampler is not None
         extra = base_pairs(rows, sampler, tokenizer, **settings)
         made = len(extra)
         rows += extra
@@ -240,6 +281,20 @@ def train_stages(
     try:
         for index, stage in enumerate(stages, start=1):
             stage_train = stage_rows(rows, stage.method, paired)
+            stage_eval = stage_rows(eval_rows, stage.method, paired)
+            if stage.rejected == "policy":
+                assert sampler is not None
+                policy: dict[str, Any] = {
+                    **settings,
+                    "model": run.path if run is not None else None,
+                    "keep_unfinished": True,
+                }
+                sampled = reply_pairs(rows, sampler, tokenizer, **policy)
+                policy_made += len(sampled)
+                stage_train += sampled
+                stage_eval += reply_pairs(
+                    eval_rows, sampler, tokenizer, **policy
+                )
             if not stage_train:
                 raise ValueError(
                     f"stage {index} ({stage.method}) has no rows to train on"
@@ -266,7 +321,7 @@ def train_stages(
                 "stop_tokens": stop_tokens,
                 "max_seq_len": max_seq_len,
                 "on_step": report,
-                "eval_rows": stage_rows(eval_rows, stage.method, paired),
+                "eval_rows": stage_eval,
                 "eval_every": eval_every,
             }
             staged = _StageAdapter(
@@ -299,4 +354,5 @@ def train_stages(
         refs=run.refs,
         stages=done,
         base_pairs=made,
+        policy_pairs=policy_made,
     )

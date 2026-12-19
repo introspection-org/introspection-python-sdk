@@ -63,6 +63,7 @@ from introspection_transform.trainer.stages import (
     StagedRun,
     StageRun,
     base_pairs,
+    reply_pairs,
     stage_rows,
     train_stages,
 )
@@ -107,5 +108,6 @@ __all__ = [
     "train_dpo",
     "train_stages",
     "base_pairs",
+    "reply_pairs",
     "stage_rows",
 ]

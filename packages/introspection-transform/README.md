@@ -205,6 +205,11 @@ row's reply is preferred, so DPO moves the model away from its default where
 real writing says it should. A reply that echoes the row's, or does not end, is
 dropped.
 
+`rejected="policy"` pairs each row against the reply of the weights the stage
+starts from, sampled as it starts: after SFT, the tuned model's own, so DPO
+learns from the model's current mistakes (on-policy DPO). A reply that does not
+end is kept, since a model that runs on is what those pairs teach.
+
 ### Baseten Loops
 
 `BasetenAdapter(service=None, scope=None)` trains on
