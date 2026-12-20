@@ -184,7 +184,7 @@ from introspection_transform.trainer import (
 )
 
 run = train_stages(
-    rows,                         # your posts as replies, any pairs beside them
+    rows,  # your posts as replies, any pairs beside them
     TinkerAdapter(),
     tokenizer,
     [
