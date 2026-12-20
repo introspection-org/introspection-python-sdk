@@ -7,7 +7,8 @@ each behind the extra of its name (``fireworks``, ``tinker``, ``baseten``) and
 each a :class:`LoraAdapter` that overrides only where its SDK differs.
 :func:`sample` samples a base or trained model on the same rows through the
 same adapters, with no deployment. :func:`train_dpo` trains on preference
-rows through the same adapters' log-probs and steps. Importing this package needs no extra; an
+rows through the same adapters' log-probs and steps. :func:`train_stages` runs them in order in
+one session, so DPO follows SFT from the SFT weights. Importing this package needs no extra; an
 adapter imports its SDK when it is built.
 """
 
@@ -57,6 +58,15 @@ from introspection_transform.trainer.sample import (
     reply_text,
     sample,
 )
+from introspection_transform.trainer.stages import (
+    Stage,
+    StagedRun,
+    StageRun,
+    base_pairs,
+    reply_pairs,
+    stage_rows,
+    train_stages,
+)
 from introspection_transform.trainer.tinker import TinkerAdapter
 
 __all__ = [
@@ -79,6 +89,9 @@ __all__ = [
     "RenderedExample",
     "STEP_TIMEOUT_SECONDS",
     "SamplingAdapter",
+    "Stage",
+    "StageRun",
+    "StagedRun",
     "StepReport",
     "TinkerAdapter",
     "TrainingAdapter",
@@ -93,4 +106,8 @@ __all__ = [
     "sample",
     "train",
     "train_dpo",
+    "train_stages",
+    "base_pairs",
+    "reply_pairs",
+    "stage_rows",
 ]
