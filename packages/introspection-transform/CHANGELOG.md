@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.8.0...introspection-transform-v0.9.0) (2026-12-20)
+
+
+### Features
+
+* **transform:** train_stages runs SFT then DPO in one session ([#374](https://github.com/introspection-org/introspection-python-sdk/issues/374)) ([e8cb5f2](https://github.com/introspection-org/introspection-python-sdk/commit/e8cb5f23de9c7643a62557053c4f49fade19f4d8))
+
 ## [0.8.0](https://github.com/introspection-org/introspection-python-sdk/compare/introspection-transform-v0.7.2...introspection-transform-v0.8.0) (2026-12-03)
 
 
