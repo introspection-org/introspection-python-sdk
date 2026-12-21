@@ -79,6 +79,6 @@ DEP002 = ["transformers", "jinja2", "tinker", "fireworks-ai", "baseten-loops"]
 [dependency-groups]
 dev = [
     "deptry>=0.25.1",
-    "ruff==0.17.6",
+    "ruff==0.17.8",
     "ty>=0.0.7",
 ]
