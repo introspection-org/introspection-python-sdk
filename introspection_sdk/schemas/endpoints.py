@@ -190,6 +190,15 @@ class EndpointInferenceReplicas(BaseModel):
     enabled: bool | None = None
 
 
+class EndpointBrowser(BaseModel):
+    """The browser a ``kind="browser"`` endpoint chooses."""
+
+    model_config = ConfigDict(extra="allow")
+
+    provider: str
+    """``introspection``, ``browserbase`` or ``kernel``."""
+
+
 class Endpoint(BaseModel):
     """An upstream host a project's runtimes reach, scoped to a runtime
     group, a runtime and an environment where those are set (``None``
@@ -227,6 +236,9 @@ class Endpoint(BaseModel):
     inference: EndpointInference | None = None
     """A ``kind="inference"`` endpoint's deployment; ``None`` for other
     kinds."""
+    browser: EndpointBrowser | None = None
+    """The browser a ``kind="browser"`` endpoint chooses; ``None`` for
+    other kinds."""
     created_by_member_id: UUID
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -279,6 +291,7 @@ class EndpointUpdate(BaseModel):
 
 __all__ = [
     "Endpoint",
+    "EndpointBrowser",
     "EndpointCreate",
     "EndpointInference",
     "EndpointInferenceReplicas",
