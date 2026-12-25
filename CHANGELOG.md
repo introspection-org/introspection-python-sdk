@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.59.1](https://github.com/introspection-org/introspection-python-sdk/compare/v0.59.0...v0.59.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* read a task whose kind this SDK does not know ([#380](https://github.com/introspection-org/introspection-python-sdk/issues/380)) ([e05df0e](https://github.com/introspection-org/introspection-python-sdk/commit/e05df0e9ff2670eba6003ceaf7b7a710af198fea))
+
 ## [0.59.0](https://github.com/introspection-org/introspection-python-sdk/compare/v0.58.1...v0.59.0) (2026-12-11)
 
 
