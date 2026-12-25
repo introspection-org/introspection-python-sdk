@@ -17,6 +17,7 @@ from introspection_sdk.schemas.agui import ResumeEntry
 
 __all__ = [
     "AgentInfo",
+    "OpenTaskKind",
     "OpenTaskStatus",
     "Task",
     "TaskCancelMode",
@@ -77,6 +78,7 @@ class TaskStatus(StrEnum):
 
 
 OpenTaskStatus = Annotated[TaskStatus | str, Field(union_mode="left_to_right")]
+OpenTaskKind = Annotated[TaskKind | str, Field(union_mode="left_to_right")]
 
 
 class AgentInfo(ApiModel):
@@ -92,7 +94,7 @@ class Task(ApiModel):
     updated_at: datetime
     title: str | None = None
     display_index: int | None = None
-    kind: TaskKind = TaskKind.AGENT
+    kind: OpenTaskKind = TaskKind.AGENT
     status: OpenTaskStatus = TaskStatus.PENDING
     member_id: UUID | None = None
     routine_id: UUID | None = None
