@@ -804,7 +804,7 @@ black = [
 
 [[package]]
 name = "introspection-sdk"
-version = "0.59.0"
+version = "0.59.1"
 source = { editable = "." }
 dependencies = [
     { name = "ag-ui-protocol" },
@@ -919,7 +919,7 @@ provides-extras = ["baseten", "fireworks", "tinker", "test"]
 [package.metadata.requires-dev]
 dev = [
     { name = "deptry", specifier = ">=0.25.1" },
-    { name = "ruff", specifier = "==0.17.6" },
+    { name = "ruff", specifier = "==0.17.8" },
     { name = "ty", specifier = ">=0.0.7" },
 ]
 

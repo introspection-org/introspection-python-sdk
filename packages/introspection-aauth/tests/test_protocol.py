@@ -7,7 +7,6 @@ import time
 from pathlib import Path
 from typing import TypedDict
 
-import http_sfv
 import httpx2 as httpx
 import pytest
 from cryptography.hazmat.primitives import hashes, serialization
@@ -141,8 +140,7 @@ async def test_a_tampered_ml_dsa_vector_does_not_verify():
 
 
 def test_what_this_package_signs_verifies_under_the_data_planes_verifier():
-    """The data plane verifies with aauth-signing, converting the Signature
-    header to the base64url that 0.2.0 reads."""
+    """The data plane verifies with aauth-signing."""
     from aauth_signing import verify_signature
     from aauth_signing.tokens.common import verify_agent_claims, verify_jwt
 
@@ -171,18 +169,13 @@ def test_what_this_package_signs_verifies_under_the_data_planes_verifier():
         verify_agent_claims(token, lambda *_: keys)["sub"]
         == "aauth:travel@agents.example"
     )
-    signatures = http_sfv.Dictionary()
-    signatures.parse(headers["signature"].encode())
-    as_library_reads = ", ".join(
-        f"{label}=:{b64url(item.value)}:" for label, item in signatures.items()
-    )
     assert verify_signature(
         "POST",
         url,
         headers,
         body,
         headers["signature-input"],
-        as_library_reads,
+        headers["signature"],
         headers["signature-key"],
         jwks_fetcher=lambda *_: keys,
         required_components=[
