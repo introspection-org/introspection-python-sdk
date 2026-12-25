@@ -121,8 +121,11 @@ def test_create_sends_a_simulate_kind_and_reads_it_back(fake_api: FakeAPI):
 
 
 def test_a_kind_this_sdk_does_not_know_still_lists(fake_api: FakeAPI):
-    records = [task_payload(kind="browser"), task_payload()]
-    fake_api.add("GET", "/v1/tasks", json_body=paginated(records))
+    fake_api.add(
+        "GET",
+        "/v1/tasks",
+        json_body=paginated([task_payload(kind="browser"), task_payload()]),
+    )
     page = _tasks(fake_api).list()
     assert [task.kind for task in page.records] == ["browser", TaskKind.AGENT]
 
