@@ -17,6 +17,7 @@ from introspection_sdk.schemas.agui import ResumeEntry
 
 __all__ = [
     "AgentInfo",
+    "Browser",
     "OpenTaskKind",
     "OpenTaskStatus",
     "Task",
@@ -109,6 +110,19 @@ class Task(ApiModel):
     agent: AgentInfo | None = None
     tags: list[str] = []
     """``key:value`` grouping tags stamped on this task."""
+    parent_task_id: UUID | None = None
+    """The agent's task that started this one, for a ``browser`` task."""
+
+
+class Browser(ApiModel):
+    """A browser opened for one person to sign in to a website with."""
+
+    id: UUID
+    live_view_url: str = Field(repr=False)
+    """A page to show that person in a frame. Whoever holds the URL can use
+    the browser: give it to them alone, and keep it out of logs."""
+    expires_at: datetime
+    """When the page stops opening."""
 
 
 class TaskFileRef(ApiModel):
@@ -289,6 +303,8 @@ class TaskRun(ApiModel):
 class TaskCreateResponse(ApiModel):
     task: Task
     run: TaskRun
+    browser: Browser | None = None
+    """The page to sign in on, for a website sign-in alone."""
 
 
 class TaskRunResponse(ApiModel):

@@ -1310,6 +1310,7 @@ def test_10_task(world: World) -> None:
             "agent": None,
             "tags": [],
             "runtime_group_id": "[uuid]",
+            "parent_task_id": None,
         }
     )
     w.conversation_id = str(
@@ -1790,6 +1791,7 @@ def test_14_eval(world: World) -> None:
             "agent": {"sandbox_status": "provisioning", "session_id": None},
             "tags": [],
             "runtime_group_id": "[uuid]",
+            "parent_task_id": None,
         }
     )
     # Read the run's stream to its end, then let the row settle.

@@ -38,6 +38,7 @@ class ConnectorAuthMode(StrEnum):
     PERSON_AUTHORIZED = "person_authorized"
     AAUTH = "aauth"
     WORKLOAD_GRANT = "workload_grant"
+    BROWSER_SESSION = "browser_session"
     """The runtime presents a Workload Authorization Grant at the
     provider's authorization server."""
 
@@ -352,6 +353,17 @@ class ConnectorApp(ApiModel):
     """The listing's MCP server, where it has one."""
     docs_url: str | None = None
     """The vendor's documentation for this server, where known."""
+    signed_in_url: str | None = None
+    """Where a known website lands someone once they have signed in."""
+    sign_out_url: str | None = None
+    """Opening it ends a session on a known website."""
+    sessions_url: str | None = None
+    """Where someone sees and ends their sessions on a known website."""
+    sign_in_hosts: list[str] = []
+    """Other hosts a known website's sign-in opens; a connector's
+    ``metadata.sign_in_hosts`` replaces them."""
+    domains: list[str] = []
+    """The sites one sign-in to a known website covers, subdomains included."""
 
 
 class ConnectorOAuthClientRegistration(StrEnum):
