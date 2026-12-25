@@ -761,6 +761,35 @@ def test_pipedream_apps_and_progressive_scope_authorization(fake_api: FakeAPI):
     }
 
 
+def test_a_known_websites_sign_in_fields_are_read(fake_api: FakeAPI):
+    fake_api.add(
+        "GET",
+        "/v1/connectors/custom/apps",
+        json_body={
+            "data": [
+                {
+                    "slug": "example",
+                    "name": "Example",
+                    "signed_in_url": "https://example.test/home",
+                    "sign_out_url": "https://example.test/logout",
+                    "sessions_url": "https://example.test/sessions",
+                    "sign_in_hosts": ["login.example.test"],
+                    "domains": ["example.test"],
+                }
+            ]
+        },
+    )
+
+    app = Connectors(fake_api.client()).search_custom_apps("example")[0]
+
+    assert app.signed_in_url == "https://example.test/home"
+    assert app.sign_out_url == "https://example.test/logout"
+    assert app.sessions_url == "https://example.test/sessions"
+    assert app.sign_in_hosts == ["login.example.test"]
+    assert app.domains == ["example.test"]
+    assert not app.model_extra
+
+
 def test_create_sends_pipedream_provider_workspace_id(fake_api: FakeAPI):
     fake_api.add(
         "POST",

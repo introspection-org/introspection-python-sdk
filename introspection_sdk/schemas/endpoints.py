@@ -26,6 +26,7 @@ class EndpointKind(StrEnum):
     - ``inference``: a training run's checkpoint deployed on an inference
       backend (``Endpoint.inference``); sessions bind it once it is
       ``active``.
+    - ``browser``: a hosted browser provider's key.
     """
 
     LLM = "llm"
@@ -33,6 +34,7 @@ class EndpointKind(StrEnum):
     MCP = "mcp"
     TRAINING = "training"
     INFERENCE = "inference"
+    BROWSER = "browser"
 
 
 class InferenceBackend(StrEnum):

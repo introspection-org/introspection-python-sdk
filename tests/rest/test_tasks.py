@@ -130,6 +130,24 @@ def test_a_kind_this_sdk_does_not_know_still_lists(fake_api: FakeAPI):
     assert [task.kind for task in page.records] == ["browser", TaskKind.AGENT]
 
 
+def test_create_reads_the_sign_in_page_and_the_parent_task(fake_api: FakeAPI):
+    body = to_jsonable(task_create_response())
+    body["task"] |= {"kind": "browser", "parent_task_id": TASK_ID}
+    body["browser"] = {
+        "id": TASK_ID,
+        "live_view_url": "https://dp.test/login#ticket",
+        "expires_at": "2026-12-24T00:15:00Z",
+    }
+    fake_api.add("POST", "/v1/tasks", json_body=body)
+
+    res = _tasks(fake_api).create(prompt="hello")
+
+    assert str(res.task.parent_task_id) == TASK_ID
+    assert res.browser is not None
+    assert res.browser.live_view_url == "https://dp.test/login#ticket"
+    assert "ticket" not in repr(res)
+
+
 def test_create_sends_idle_timeout_and_fork_share_id(fake_api: FakeAPI):
     fake_api.add("POST", "/v1/tasks", json_body=task_create_response())
     _tasks(fake_api).create(
