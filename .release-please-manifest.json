@@ -1,5 +1,5 @@
 {
-  ".": "0.59.1",
+  ".": "0.60.0",
   "packages/introspection-aauth": "0.52.0",
   "packages/introspection-transform": "0.9.0"
 }

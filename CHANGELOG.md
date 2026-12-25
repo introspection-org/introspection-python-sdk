@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.60.0](https://github.com/introspection-org/introspection-python-sdk/compare/v0.59.1...v0.60.0) (2026-12-25)
+
+
+### Features
+
+* model the website login fields ([#382](https://github.com/introspection-org/introspection-python-sdk/issues/382)) ([a0e7e22](https://github.com/introspection-org/introspection-python-sdk/commit/a0e7e222d6d0c014bd22930be583c553ee094fe4))
+
 ## [0.59.1](https://github.com/introspection-org/introspection-python-sdk/compare/v0.59.0...v0.59.1) (2026-12-25)
 
 
