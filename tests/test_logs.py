@@ -244,12 +244,8 @@ def test_wide_event_keeps_event_name_and_id(logs, exporter):
     itself.
 
     OTel caps a log record at ``OTEL_ATTRIBUTE_COUNT_LIMIT`` attributes (128
-    by default) and ``BoundedAttributes`` evicts the *oldest* entry on every
-    insertion past the cap. With the SDK's own identity written before the
-    caller's properties, a wide event was exported with ``event.name`` and
-    ``event.id`` among the evicted: the collector accepted a record that
-    named no event and joined to nothing, and the caller saw no error.
-    Truncation has to cost properties, never identity.
+    by default), dropping the oldest before 1.46 and the newest from 1.46.
+    Truncation has to cost properties, never identity, on both.
     """
     logs.track("stress.wide", {f"k{i}": i for i in range(200)})
     (record,) = _records(logs, exporter)
