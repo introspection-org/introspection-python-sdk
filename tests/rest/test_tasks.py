@@ -120,6 +120,16 @@ def test_create_sends_a_simulate_kind_and_reads_it_back(fake_api: FakeAPI):
     assert res.task.kind is TaskKind.SIMULATE
 
 
+def test_a_kind_this_sdk_does_not_know_still_lists(fake_api: FakeAPI):
+    fake_api.add(
+        "GET",
+        "/v1/tasks",
+        json_body=paginated([task_payload(kind="browser"), task_payload()]),
+    )
+    page = _tasks(fake_api).list()
+    assert [task.kind for task in page.records] == ["browser", TaskKind.AGENT]
+
+
 def test_create_sends_idle_timeout_and_fork_share_id(fake_api: FakeAPI):
     fake_api.add("POST", "/v1/tasks", json_body=task_create_response())
     _tasks(fake_api).create(
