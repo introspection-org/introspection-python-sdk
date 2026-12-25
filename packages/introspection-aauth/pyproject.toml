@@ -30,7 +30,7 @@ fastapi = ["fastapi>=0.115.0"]
 test = [
     # Only to check that what this package signs verifies under the data
     # plane's current verifier; the package itself does not use it.
-    "aauth-signing==0.2.0",
+    "aauth-signing==0.3.0",
     "opentelemetry-sdk>=1.39.0",
     "pytest>=9.0.0",
     "pytest-asyncio>=1.3.0",
