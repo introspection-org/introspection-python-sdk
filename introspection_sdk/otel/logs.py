@@ -41,7 +41,7 @@ from opentelemetry._logs import SeverityNumber
 from opentelemetry.exporter.otlp.proto.http._log_exporter import (
     OTLPLogExporter,
 )
-from opentelemetry.sdk._logs import LoggerProvider
+from opentelemetry.sdk._logs import LoggerProvider, LogRecordLimits
 from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.semconv.resource import (
@@ -216,6 +216,11 @@ class IntrospectionLogs:
         )
 
         self._logger_provider = LoggerProvider(resource=resource)
+        limits = LogRecordLimits()
+        # ``max_log_record_attributes`` is missing from older OTel releases.
+        self._max_attributes: int | None = getattr(
+            limits, "max_log_record_attributes", limits.max_attributes
+        )
         self._logger_provider.add_log_record_processor(processor)
         # The dist name, per the OTel convention that the scope names the
         # instrumentation library. Deliberately not language-tagged: the SDK
@@ -244,16 +249,12 @@ class IntrospectionLogs:
         event_id: str | None = None,
         identity: EventIdentity | None = None,
     ) -> dict[str, Any]:
-        # Caller-supplied values go in first and the SDK's own identity keys
-        # last. The order matters on the wire: OTel caps a log record at
-        # ``OTEL_ATTRIBUTE_COUNT_LIMIT`` attributes (128 by default) and
-        # ``BoundedAttributes`` evicts the *oldest* entry on each insertion
-        # past the cap. With identity written first, an event carrying more
-        # than ~126 properties reached the collector with ``event.name`` and
-        # ``event.id`` evicted -- an accepted, exported record that named no
-        # event and could not be joined to anything, and the caller saw no
-        # error. Written last, truncation costs properties instead, which is
-        # what a cap on an attribute count is for.
+        # OTel caps a log record at ``OTEL_ATTRIBUTE_COUNT_LIMIT`` attributes
+        # (128 by default). Which ones it drops depends on its version: the
+        # oldest before 1.46, the newest from 1.46. Either could take
+        # ``event.name`` and ``event.id``, leaving an exported record that
+        # names no event, so the caller's values are cut to fit here instead.
+        identity_attributes: dict[str, Any] = {}
         attributes: dict[str, Any] = {}
 
         for prefix, source in (
@@ -288,25 +289,36 @@ class IntrospectionLogs:
         )
 
         if gen_ai_ctx.agent_id:
-            attributes[Attr.AGENT_ID] = gen_ai_ctx.agent_id
+            identity_attributes[Attr.AGENT_ID] = gen_ai_ctx.agent_id
         if gen_ai_ctx.agent_name:
-            attributes[Attr.AGENT_NAME] = gen_ai_ctx.agent_name
+            identity_attributes[Attr.AGENT_NAME] = gen_ai_ctx.agent_name
         if final_previous_response_id:
-            attributes[Attr.PREVIOUS_RESPONSE_ID] = final_previous_response_id
+            identity_attributes[Attr.PREVIOUS_RESPONSE_ID] = (
+                final_previous_response_id
+            )
         if final_conversation_id:
-            attributes[Attr.CONVERSATION_ID] = final_conversation_id
+            identity_attributes[Attr.CONVERSATION_ID] = final_conversation_id
         if anonymous_id:
-            attributes[Attr.ANONYMOUS_ID] = anonymous_id
+            identity_attributes[Attr.ANONYMOUS_ID] = anonymous_id
         if user_id:
-            attributes[Attr.USER_ID] = user_id
+            identity_attributes[Attr.USER_ID] = user_id
 
-        # Last of all, so these two are the last things a truncating
-        # ``BoundedAttributes`` would ever drop: without them the record
-        # names no event and joins to nothing.
-        attributes[Attr.EVENT_ID] = event_id or _generate_message_id()
-        attributes[Attr.EVENT_NAME] = event_name
+        identity_attributes[Attr.EVENT_ID] = event_id or _generate_message_id()
+        identity_attributes[Attr.EVENT_NAME] = event_name
 
-        return attributes
+        if self._max_attributes is not None:
+            room = max(self._max_attributes - len(identity_attributes), 0)
+            if len(attributes) > room:
+                logger.warning(
+                    "Event %r has too many attributes: dropping %d of its "
+                    "properties to stay within the limit of %d.",
+                    event_name,
+                    len(attributes) - room,
+                    self._max_attributes,
+                )
+                attributes = dict(list(attributes.items())[:room])
+
+        return {**attributes, **identity_attributes}
 
     def _get_gen_ai_from_context(self) -> _GenAiContext:
         conversation_id = baggage.get_baggage(Baggage.CONVERSATION_ID)
